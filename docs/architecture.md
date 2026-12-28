@@ -16,8 +16,9 @@ binaries and pins Semgrep, its rules, and the CA bundle.
    lists the language coverage and blocking policy. Dependency checks use a
    [separate command](guide.md#check-lockfiles-before-installing) so the baseline
    needs no advisory database or network access.
-   The Nix package uses Semgrep's native front end (`native_scan` in its
-   `tools.json`). Portable archives keep the slower Python front end.
+   The Nix package starts Semgrep's native front end directly, without its Python
+   launcher (`native_scan` in its `tools.json`). Portable archives keep the
+   slower Python front end.
 3. [`environment.rs`](../src/environment.rs) loads the declared Nix devShell, if any,
    once per run or plan. In a run this happens while the baseline scans. It uses
    exported variables, with the devShell's `PATH` first, without executing shell

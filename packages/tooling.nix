@@ -5,14 +5,13 @@
 }:
 let
   qualityRules = pkgs.callPackage ./quality-rules.nix { };
-  semgrep = import ./semgrep.nix { inherit pkgs; };
 in
 pkgs.writeText "project-check-tools.json" (
   builtins.toJSON {
     version = 1;
     native_scan = true;
     rules = toString qualityRules;
-    scanner = "${semgrep}/bin/semgrep";
+    scanner = import ./scanner.nix { inherit pkgs; };
     inherit docs;
     ca = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   }

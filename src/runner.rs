@@ -293,7 +293,8 @@ fn execute(host: &Host, check: &Check, report: Option<&mut Vec<u8>>) -> Result<V
                 scratch.join("semgrep-settings.yml"),
             )
             .env("SEMGREP_LOG_FILE", scratch.join("semgrep.log"))
-            .env("SEMGREP_SEND_METRICS", "off");
+            .env("SEMGREP_SEND_METRICS", "off")
+            .env("NO_COLOR", "1");
     }
     let started = Instant::now();
     let (mode, limit) = if report.is_some() {

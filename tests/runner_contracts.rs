@@ -126,7 +126,7 @@ impl Fixture {
         script(
             &self.tools.scanner,
             &format!(
-                "printf '%s\\n' \"$@\" > {}\nreport=\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = --json-output ]; then shift; report=$1; fi\n  if [ \"$1\" = --json ]; then report=/dev/fd/3; exec 3>&1 1>&2; fi\n  shift\ndone\n[ -n \"$report\" ]\n[ \"$SEMGREP_SEND_METRICS\" = off ]\n[ \"$SEMGREP_SETTINGS_FILE\" = \"$TMPDIR/semgrep-settings.yml\" ]\n[ \"$SEMGREP_LOG_FILE\" = \"$TMPDIR/semgrep.log\" ]\n{copying}\ncat {}\nexit {code}",
+                "printf '%s\\n' \"$@\" > {}\nreport=\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = --json-output ]; then shift; report=$1; fi\n  if [ \"$1\" = --json ]; then report=/dev/fd/3; exec 3>&1 1>&2; fi\n  shift\ndone\n[ -n \"$report\" ]\n[ \"$SEMGREP_SEND_METRICS\" = off ]\n[ \"$NO_COLOR\" = 1 ]\n[ \"$SEMGREP_SETTINGS_FILE\" = \"$TMPDIR/semgrep-settings.yml\" ]\n[ \"$SEMGREP_LOG_FILE\" = \"$TMPDIR/semgrep.log\" ]\n{copying}\ncat {}\nexit {code}",
                 quote(arguments.to_str().unwrap()),
                 quote(output_source.to_str().unwrap())
             ),
