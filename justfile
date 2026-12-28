@@ -6,15 +6,19 @@ alias check := fast
 
 # Run the pinned runner and the repository's authoritative fast gate.
 fast:
-    nix run --no-write-lock-file .#project-check -- fast
+    nix develop --no-write-lock-file -c bash scripts/runner fast
 
-# Check working-tree Rust in one pinned shell, without packaging the runner.
+# Check working-tree Rust with Bazel: rustfmt, Clippy and all tests, incrementally.
 rust:
-    nix develop --no-write-lock-file -c just rust-fmt-check lint test
+    nix develop --no-write-lock-file -c bazel test //...
 
 # Inspect the fast plan without running checks.
 plan:
-    nix run --no-write-lock-file .#project-check -- fast --plan
+    nix develop --no-write-lock-file -c bash scripts/runner fast --plan
+
+# Refresh the Bazel lockfiles after a change to Cargo.lock or MODULE.bazel.
+repin:
+    nix develop --no-write-lock-file -c env CARGO_BAZEL_REPIN=1 bazel build --lockfile_mode=update //...
 
 # Format only owned Rust, Nix, helper and recipe sources.
 fmt:

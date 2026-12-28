@@ -33,6 +33,11 @@
           project-check-core = pkgs.callPackage ./packages/project-check-core.nix { };
           project-docs = pkgs.callPackage ./packages/project-docs.nix { };
           quality-rules = qualityRules;
+          # scripts/runner replaces the placeholder with its Bazel-built renderer.
+          runner-tooling = import ./packages/tooling.nix {
+            inherit pkgs;
+            docs = "@docs@";
+          };
         }
       );
 
@@ -69,9 +74,12 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          default = pkgs.mkShell {
-            packages = import ./packages/development-tools.nix { inherit pkgs; };
-          };
+          default = pkgs.mkShell (
+            {
+              packages = import ./packages/development-tools.nix { inherit pkgs; };
+            }
+            // import ./packages/bazel-environment.nix { inherit pkgs; }
+          );
         }
       );
 

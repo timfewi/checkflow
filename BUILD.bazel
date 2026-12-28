@@ -1,0 +1,96 @@
+load("@crates//:defs.bzl", "all_crate_deps")
+load("@nix_rust//:environment.bzl", "TEST_PATH")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
+
+EDITION = "2024"
+
+VERSION = "0.1.0"
+
+TEST_ENV = {
+    "HOME": "/homeless-shelter",
+    "PATH": TEST_PATH,
+}
+
+CONTRACT_INPUTS = {
+    "git_contracts": ["scripts/check"],
+    "native_contracts": [],
+    "process_cli_contracts": [],
+    "runner_contracts": [".project-checks.json"],
+}
+
+rust_library(
+    name = "project_check",
+    srcs = glob(
+        ["src/**/*.rs"],
+        exclude = [
+            "src/bin/**",
+            "src/main.rs",
+        ],
+    ),
+    compile_data = ["tests/fnmatch_cases.json"],
+    edition = EDITION,
+    proc_macro_deps = all_crate_deps(proc_macro = True),
+    version = VERSION,
+    deps = all_crate_deps(normal = True),
+)
+
+rust_binary(
+    name = "project-check",
+    srcs = ["src/main.rs"],
+    crate_name = "project_check_cli",
+    edition = EDITION,
+    version = VERSION,
+    deps = [":project_check"],
+)
+
+rust_binary(
+    name = "project-docs",
+    srcs = ["src/bin/project-docs.rs"],
+    edition = EDITION,
+    version = VERSION,
+    deps = [":project_check"],
+)
+
+rust_binary(
+    name = "project-check-contract-child",
+    testonly = True,
+    srcs = ["tests/support/native_child.rs"],
+    edition = EDITION,
+    version = VERSION,
+    deps = [":project_check"] + all_crate_deps(normal = True),
+)
+
+rust_test(
+    name = "unit_tests",
+    size = "small",
+    crate = ":project_check",
+    edition = EDITION,
+    env = TEST_ENV,
+)
+
+[rust_test(
+    name = suite,
+    size = "small",
+    srcs = [
+        "tests/support/binaries.rs",
+        "tests/" + suite + ".rs",
+    ],
+    compile_data = inputs,
+    crate_features = ["test-support"],
+    crate_root = "tests/" + suite + ".rs",
+    data = [
+        ":project-check",
+        ":project-check-contract-child",
+        ":project-docs",
+    ],
+    edition = EDITION,
+    env = TEST_ENV,
+    proc_macro_deps = all_crate_deps(proc_macro = True),
+    version = VERSION,
+    deps = [":project_check"] + all_crate_deps(normal = True),
+) for suite, inputs in CONTRACT_INPUTS.items()]
+
+test_suite(
+    name = "contracts",
+    tests = ["unit_tests"] + CONTRACT_INPUTS.keys(),
+)

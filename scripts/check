@@ -18,7 +18,8 @@ query_paths() {
   query_paths --others --exclude-standard -- \
     src tests .semgrep/portable 'packages/*.nix' \
     Cargo.toml Cargo.lock flake.nix flake.lock devenv.nix devenv.yaml devenv.lock \
-    .project-checks.json justfile pyproject.toml scripts/check scripts/check-semgrep-tests.py > "$paths"
+    .project-checks.json justfile pyproject.toml scripts/check scripts/check-semgrep-tests.py \
+    BUILD.bazel MODULE.bazel MODULE.bazel.lock Cargo.Bazel.lock .bazelrc .bazelversion build scripts/runner > "$paths"
   if [[ -s "$paths" ]]; then
     echo "Untracked inputs would be missing from the Git-backed Nix source." >&2
     echo "To include them without staging their contents, run:" >&2
@@ -37,7 +38,27 @@ query_paths() {
   just --fmt --check
   nix fmt --no-write-lock-file -- --check "$@"
 )
-nix flake check --all-systems --no-write-lock-file --no-build .
-project_check_system="$(nix eval --impure --raw --expr builtins.currentSystem)"
-exec nix build --no-link --max-jobs 1 --cores 2 --no-write-lock-file \
-  ".#checks.$project_check_system.rust-tests"
+
+verify_rust() {
+  # The Bazel toolchain covers one platform; elsewhere build the Nix package.
+  if [[ -z "${PROJECT_CHECK_RUST:-}" ]]; then
+    local system
+    system="$(nix eval --impure --raw --expr builtins.currentSystem)" &&
+      nix build --no-link --max-jobs 1 --cores 2 --no-write-lock-file ".#checks.$system.rust-tests"
+    return
+  fi
+  ruff check --no-cache scripts/check-semgrep-tests.py &&
+    ruff format --check --no-cache scripts/check-semgrep-tests.py &&
+    bazel test --noshow_progress //...
+}
+
+# Flake evaluation is single-threaded and independent of the Rust build.
+evaluation_log=$(mktemp)
+nix flake check --all-systems --no-write-lock-file --no-build . > "$evaluation_log" 2>&1 &
+evaluation=$!
+trap 'kill "$evaluation" 2>/dev/null || true; rm -f -- "$evaluation_log"' EXIT
+status=0
+verify_rust || status=$?
+wait "$evaluation" || status=$?
+cat -- "$evaluation_log"
+exit "$status"

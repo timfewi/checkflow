@@ -14,3 +14,4 @@ with pkgs;
   rustc
   rustfmt
 ]
+++ pkgs.lib.optional (pkgs.stdenv.hostPlatform.system == "x86_64-linux") pkgs.bazel_8
