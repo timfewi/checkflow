@@ -31,6 +31,8 @@ fn toolchain_hint(environment: &Loaded) -> &'static str {
 
 #[derive(Clone, Debug)]
 pub struct Tools {
+    /// Use Semgrep's native front end; the package must have verified its rules with it.
+    pub native_scan: bool,
     pub rules: PathBuf,
     pub scanner: PathBuf,
     pub docs: PathBuf,
@@ -42,6 +44,7 @@ pub struct Tools {
 impl Default for Tools {
     fn default() -> Self {
         Self {
+            native_scan: false,
             rules: Path::new(env!("CARGO_MANIFEST_DIR")).join(".semgrep/portable"),
             scanner: PathBuf::from("semgrep"),
             docs: env::current_exe()
@@ -88,7 +91,13 @@ impl Tools {
                     }
                     package_relative_path(prefix, &path)
                 };
+                let native_scan = match &config["native_scan"] {
+                    Value::Null => false,
+                    Value::Bool(enabled) => *enabled,
+                    _ => return Err(Error::new("invalid packaged scanner mode")),
+                };
                 Ok(Self {
+                    native_scan,
                     rules: field("rules")?,
                     scanner: field("scanner")?,
                     docs: field("docs")?,
@@ -227,6 +236,36 @@ pub fn run_check(
     environment: &Loaded,
     signals: &Signals,
 ) -> Result<Value> {
+    let host = Host {
+        root,
+        scratch,
+        cache,
+        tools,
+        environment,
+        signals,
+    };
+    execute(&host, check, None)
+}
+
+struct Host<'a> {
+    root: &'a Path,
+    scratch: &'a Path,
+    cache: &'a Path,
+    tools: &'a Tools,
+    environment: &'a Loaded,
+    signals: &'a Signals,
+}
+
+/// With `report`, standard output is data for the caller, not diagnostics.
+fn execute(host: &Host, check: &Check, report: Option<&mut Vec<u8>>) -> Result<Value> {
+    let Host {
+        root,
+        scratch,
+        cache,
+        tools,
+        environment,
+        signals,
+    } = *host;
     signals.check()?;
     let mut result =
         json!({"name":check.name,"status":"blocked","returncode":null,"diagnostics":""});
@@ -301,15 +340,15 @@ pub fn run_check(
             .env("SEMGREP_SEND_METRICS", "off");
     }
     let started = Instant::now();
-    let mode = if Path::new(&check.argv[0]) == tools.docs {
-        CaptureMode::MergedWithGrace
+    let (mode, limit) = if report.is_some() {
+        (CaptureMode::Split, MAX_SCANNER_REPORT_BYTES)
     } else {
-        CaptureMode::Merged
+        (CaptureMode::MergedWithGrace, MAX_OUTPUT_BYTES)
     };
-    let captured = match capture(
+    let mut captured = match capture(
         &mut command,
         Duration::from_secs_f64(check.timeout_seconds),
-        MAX_OUTPUT_BYTES,
+        limit,
         signals,
         mode,
     ) {
@@ -324,6 +363,10 @@ pub fn run_check(
             return Ok(result);
         }
     };
+    if captured.stderr.len() > MAX_OUTPUT_BYTES {
+        captured.stderr.truncate(MAX_OUTPUT_BYTES);
+        captured.failure.get_or_insert(CaptureFailure::OutputLimit);
+    }
     match captured.failure {
         Some(CaptureFailure::Interrupted(signal)) => return Err(Error::interrupted(signal)),
         Some(CaptureFailure::Timeout) => {
@@ -341,7 +384,7 @@ pub fn run_check(
             result["output_truncated"] = json!(true);
             result["reason"] = json!("output_limit");
             result["diagnostics"] = json!(format!(
-                "output limit exceeded ({MAX_OUTPUT_BYTES} bytes); partial diagnostics cannot establish a passing check\n"
+                "output limit exceeded ({limit} bytes); partial diagnostics cannot establish a passing check\n"
             ));
         }
         None => {
@@ -353,7 +396,13 @@ pub fn run_check(
             });
         }
     }
-    let output = String::from_utf8_lossy(&captured.output);
+    let text = if let Some(report) = report {
+        *report = captured.output;
+        captured.stderr
+    } else {
+        captured.output
+    };
+    let output = String::from_utf8_lossy(&text);
     append_diagnostic(&mut result, &output);
     diagnostics::apply(check, &output, toolchain_hint(environment), &mut result);
     result["duration_seconds"] = json!((started.elapsed().as_secs_f64() * 1000.0).round() / 1000.0);
@@ -393,6 +442,31 @@ fn invalid_scanner_report(result: &mut Value) {
     );
 }
 
+/// The native front end prints either text or JSON, so name each location here.
+fn locations(findings: &[Value], errors: &[Value]) -> String {
+    let text = |value: &Value| {
+        value
+            .as_str()
+            .and_then(|text| text.lines().next())
+            .unwrap_or("unknown")
+            .to_owned()
+    };
+    let mut lines = String::new();
+    for finding in findings {
+        lines.push_str(&format!(
+            "{}:{}: {}: {}\n",
+            text(&finding["path"]),
+            finding["start"]["line"],
+            text(&finding["check_id"]),
+            text(&finding["extra"]["message"]),
+        ));
+    }
+    for error in errors {
+        lines.push_str(&format!("scanner: {}\n", text(&error["message"])));
+    }
+    lines
+}
+
 pub fn baseline(root: &Path, scratch: &Path, tools: &Tools, signals: &Signals) -> Result<Value> {
     if !tools.rules.is_dir() {
         return Ok(
@@ -401,27 +475,30 @@ pub fn baseline(root: &Path, scratch: &Path, tools: &Tools, signals: &Signals) -
     }
     let report_path = scratch.join("semgrep.json");
     let scanner = tools.scanner.to_string_lossy().into_owned();
+    let mut argv = vec![scanner.clone(), "scan".into()];
+    argv.extend(if tools.native_scan {
+        ["--experimental".into(), "--quiet".into(), "--json".into()].to_vec()
+    } else {
+        vec!["--json-output".into(), report_path.display().to_string()]
+    });
+    argv.extend([
+        "--config".into(),
+        tools.rules.display().to_string(),
+        "--strict".into(),
+        "--no-rewrite-rule-ids".into(),
+        "--exclude".into(),
+        "/tests/semgrep/".into(),
+        "--exclude".into(),
+        "/tests/portable-quality/".into(),
+        "--metrics=off".into(),
+        "--disable-version-check".into(),
+        "--jobs".into(),
+        "1".into(),
+        ".".into(),
+    ]);
     let check = Check {
         name: "baseline".into(),
-        argv: vec![
-            scanner.clone(),
-            "scan".into(),
-            "--config".into(),
-            tools.rules.display().to_string(),
-            "--strict".into(),
-            "--no-rewrite-rule-ids".into(),
-            "--exclude".into(),
-            "/tests/semgrep/".into(),
-            "--exclude".into(),
-            "/tests/portable-quality/".into(),
-            "--json-output".into(),
-            report_path.display().to_string(),
-            "--metrics=off".into(),
-            "--disable-version-check".into(),
-            "--jobs".into(),
-            "1".into(),
-            ".".into(),
-        ],
+        argv,
         cwd: ".".into(),
         requires: vec![scanner],
         timeout_seconds: 180.0,
@@ -431,19 +508,24 @@ pub fn baseline(root: &Path, scratch: &Path, tools: &Tools, signals: &Signals) -
         warnings: WarningPolicy::Fail,
     };
     // The packaged scanner is independent of any project environment.
-    let mut result = run_check(
+    let host = Host {
         root,
-        &check,
         scratch,
-        scratch,
+        cache: scratch,
         tools,
-        &Loaded::inherited(),
+        environment: &Loaded::inherited(),
         signals,
-    )?;
+    };
+    let mut report = Vec::new();
+    let mut result = execute(&host, &check, tools.native_scan.then_some(&mut report))?;
     result["rules_package"] = json!(tools.rules);
     result["language_coverage"] = json!(BASELINE_LANGUAGES);
-    let parsed = util::read_limited(&report_path, MAX_SCANNER_REPORT_BYTES)
-        .and_then(|text| util::parse_json(&text));
+    let parsed = if tools.native_scan {
+        String::from_utf8(report).map_err(|_| Error::new("scanner report is not UTF-8"))
+    } else {
+        util::read_limited(&report_path, MAX_SCANNER_REPORT_BYTES)
+    }
+    .and_then(|text| util::parse_json(&text));
     match parsed {
         Ok(mut report) if report["results"].is_array() && report["errors"].is_array() => {
             let findings = report["results"].as_array().expect("validated findings");
@@ -459,11 +541,16 @@ pub fn baseline(root: &Path, scratch: &Path, tools: &Tools, signals: &Signals) -
             let blocking = findings.len() - advisory.len();
             let scanned = scanned_file_count(&report["paths"]["scanned"])
                 .filter(|&count| count > 0 || findings.is_empty());
-            let mut extra = format!(
+            let mut extra = if tools.native_scan {
+                locations(findings, errors)
+            } else {
+                String::new()
+            };
+            extra.push_str(&format!(
                 "\nBaseline policy: {blocking} blocking findings, {} SQL review advisories, {} parser errors.\n",
                 advisory.len(),
                 errors.len()
-            );
+            ));
             if (blocking > 0 || !errors.is_empty()) && result["status"] != "failed" {
                 result["status"] = json!("failed");
                 result["reason"] = json!(if blocking > 0 {
@@ -632,11 +719,19 @@ pub fn run(
         .unwrap_or_else(|| scratch.path().to_path_buf());
     let checks = documentation_checks(root, manifest, profile, tools);
     let mut results = RunReport::new(&checks, output)?;
-    let scan = results.push(baseline(root, scratch.path(), tools, signals)?)?;
+    let (scan, environment) = std::thread::scope(|scope| {
+        let environment = scope
+            .spawn(|| environment::load(root, manifest.environment.as_ref(), &tools.nix, signals));
+        let scan = baseline(root, scratch.path(), tools, signals);
+        let environment = environment
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        Ok::<_, Error>((scan?, environment?))
+    })?;
+    let scan = results.push(scan)?;
     if output == Output::Text {
         println!("{}", scan["diagnostics"].as_str().unwrap_or(""));
     }
-    let environment = environment::load(root, manifest.environment.as_ref(), &tools.nix, signals)?;
     if output == Output::Text
         && let Some(report) = &environment.report
     {

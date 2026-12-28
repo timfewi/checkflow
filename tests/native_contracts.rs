@@ -9,16 +9,23 @@ use project_check::process::{CaptureFailure, CaptureMode, Signals, capture};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[path = "support/binaries.rs"]
+mod binaries;
+
 const HELPER: &str = env!("CARGO_BIN_EXE_project-check-contract-child");
 
+fn helper() -> String {
+    binaries::resolve(HELPER).to_str().unwrap().to_owned()
+}
+
 fn child(arguments: &[&str]) -> Command {
-    let mut command = Command::new(HELPER);
+    let mut command = Command::new(helper());
     command.args(arguments);
     command
 }
@@ -145,12 +152,6 @@ fn executable(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
-fn copy_executable(source: &Path, target: &Path) {
-    if fs::hard_link(source, target).is_err() {
-        fs::copy(source, target).unwrap();
-    }
-}
-
 struct Package {
     directory: tempfile::TempDir,
     project: PathBuf,
@@ -166,10 +167,10 @@ impl Package {
         fs::create_dir_all(prefix.join("share/project-check")).unwrap();
         let binary = prefix.join("bin").join(executable("project-check"));
         let docs = prefix.join("bin").join(executable("project-docs"));
-        copy_executable(Path::new(env!("CARGO_BIN_EXE_project-check")), &binary);
-        copy_executable(Path::new(env!("CARGO_BIN_EXE_project-docs")), &docs);
+        binaries::install(env!("CARGO_BIN_EXE_project-check"), &binary);
+        binaries::install(env!("CARGO_BIN_EXE_project-docs"), &docs);
         let scanner = prefix.join("bin").join(executable("scanner"));
-        copy_executable(Path::new(HELPER), &scanner);
+        binaries::install(HELPER, &scanner);
         let rules = prefix.join("share/project-check/rules");
         fs::create_dir(&rules).unwrap();
         fs::write(rules.join("fixture.yml"), "fixture scanner rules").unwrap();
@@ -192,9 +193,10 @@ impl Package {
     }
 
     fn check(&self, name: &str, arguments: &[&str]) -> Value {
-        let mut argv = vec![HELPER];
+        let helper = helper();
+        let mut argv = vec![helper.as_str()];
         argv.extend_from_slice(arguments);
-        json!({"name":name,"argv":argv,"requires":[HELPER],"profiles":["fast","full"],"timeout_seconds":10})
+        json!({"name":name,"argv":argv,"requires":[helper],"profiles":["fast","full"],"timeout_seconds":10})
     }
 
     fn manifest(&self, checks: &[Value]) {

@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use tempfile::TempDir;
 
+#[path = "support/binaries.rs"]
+mod binaries;
+
 fn shell() -> PathBuf {
     env::split_paths(&env::var_os("PATH").expect("test PATH"))
         .map(|directory| directory.join("sh"))
@@ -124,6 +127,7 @@ impl Fixture {
         let rules = self.temporary.path().join("rules");
         fs::create_dir_all(&rules).unwrap();
         Tools {
+            native_scan: false,
             rules,
             scanner: shell(),
             docs: shell(),
@@ -234,19 +238,21 @@ fn inherited_repository_and_config_overrides_do_not_redirect_cli_change_scope() 
     }]})).unwrap()).unwrap();
     git(&fixture.root, &["add", manifest::MANIFEST]);
     commit(&fixture.root, "manifest fixture");
-    let output =
-        isolated(Command::new(env!("CARGO_BIN_EXE_project-check")).current_dir(&fixture.root))
-            .args(["fast", "--plan", "--changed", "--json"])
-            .env("GIT_DIR", foreign.join(".git"))
-            .env("GIT_WORK_TREE", &foreign)
-            .env("GIT_INDEX_FILE", foreign.join(".git/index"))
-            .env("GIT_CONFIG_GLOBAL", &invalid)
-            .env("GIT_CONFIG_SYSTEM", &invalid)
-            .env("GIT_CONFIG_COUNT", "1")
-            .env("GIT_CONFIG_KEY_0", "core.fsmonitor")
-            .env("GIT_CONFIG_VALUE_0", quote(&hook))
-            .output()
-            .unwrap();
+    let output = isolated(
+        Command::new(binaries::resolve(env!("CARGO_BIN_EXE_project-check")))
+            .current_dir(&fixture.root),
+    )
+    .args(["fast", "--plan", "--changed", "--json"])
+    .env("GIT_DIR", foreign.join(".git"))
+    .env("GIT_WORK_TREE", &foreign)
+    .env("GIT_INDEX_FILE", foreign.join(".git/index"))
+    .env("GIT_CONFIG_GLOBAL", &invalid)
+    .env("GIT_CONFIG_SYSTEM", &invalid)
+    .env("GIT_CONFIG_COUNT", "1")
+    .env("GIT_CONFIG_KEY_0", "core.fsmonitor")
+    .env("GIT_CONFIG_VALUE_0", quote(&hook))
+    .output()
+    .unwrap();
     assert!(
         matches!(output.status.code(), Some(0 | 1)),
         "{}",

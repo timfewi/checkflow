@@ -19,9 +19,12 @@ pkgs.runCommand "project-check-quality-rules-check"
     mkdir -p foreign/project/lib
     cp ${../tests/portable-quality}/foreign.* foreign/project/lib/
     cp ${../tests/portable-quality/package.jsonc} foreign/project/lib/package.json
-    semgrep scan --config ${qualityRules} --strict --json \
-      --no-rewrite-rule-ids --metrics=off --disable-version-check --jobs 1 \
-      foreign/project/lib > report.json
-    python3 ${../scripts/check-semgrep-tests.py} report.json ${qualityRules} foreign/project/lib
+    # The Nix package scans natively, portable archives use the Python front end.
+    for mode in --legacy --experimental; do
+      semgrep scan "$mode" --config ${qualityRules} --strict --json \
+        --no-rewrite-rule-ids --metrics=off --disable-version-check --jobs 1 \
+        foreign/project/lib > "report$mode.json"
+      python3 ${../scripts/check-semgrep-tests.py} "report$mode.json" ${qualityRules} foreign/project/lib
+    done
     touch "$out"
   ''

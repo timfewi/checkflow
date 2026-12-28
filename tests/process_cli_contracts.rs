@@ -16,6 +16,9 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+#[path = "support/binaries.rs"]
+mod binaries;
+
 fn program(name: &str) -> PathBuf {
     std::env::split_paths(&std::env::var_os("PATH").unwrap())
         .map(|directory| directory.join(name))
@@ -150,10 +153,7 @@ struct Package {
 }
 impl Package {
     fn new() -> Self {
-        // Cargo's per-target scratch shares the binaries' filesystem, so the
-        // package hard-links them. A copied executable races with ETXTBSY when
-        // a parallel test forks while the copy's write descriptor is open.
-        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let root = tempfile::tempdir().unwrap();
         let prefix = root.path().join("package");
         fs::create_dir_all(prefix.join("bin")).unwrap();
         fs::create_dir_all(prefix.join("share/project-check")).unwrap();
@@ -161,10 +161,7 @@ impl Package {
             ("project-check", env!("CARGO_BIN_EXE_project-check")),
             ("project-docs", env!("CARGO_BIN_EXE_project-docs")),
         ] {
-            let target = prefix.join("bin").join(name);
-            if fs::hard_link(source, &target).is_err() {
-                fs::copy(source, &target).unwrap();
-            }
+            binaries::install(source, &prefix.join("bin").join(name));
         }
         let scanner = root.path().join("scanner");
         fs::write(
@@ -700,11 +697,9 @@ fn assert_renderer_depth_rejected(
         // The valid control must work with the same deliberately small stack.
         let mut command = shell("ulimit -c 0; ulimit -s 1024; exec \"$@\"");
         command
-            .args([
-                "depth-fixture",
-                env!("CARGO_BIN_EXE_project-docs"),
-                "--write",
-            ])
+            .arg("depth-fixture")
+            .arg(binaries::resolve(env!("CARGO_BIN_EXE_project-docs")))
+            .arg("--write")
             .current_dir(root.path());
         let result = capture(
             &mut command,

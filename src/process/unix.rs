@@ -2,7 +2,7 @@ use super::{CaptureFailure, CaptureMode, Captured, Signals};
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, OFlag, fcntl};
 use nix::poll::{PollFd, PollFlags, poll};
-use nix::sys::signal::{Signal, kill, killpg};
+use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
 use rustix::process::{WaitId, WaitIdOptions, waitid};
 use std::io::{self, Read};
@@ -32,19 +32,35 @@ impl OwnedChild {
             Err(error) => Err(error.into()),
         }
     }
-    fn allow_shutdown(&self) -> io::Result<()> {
-        match kill(Pid::from_raw(self.child.id() as i32), Signal::SIGTERM) {
+    /// Signal the whole group: behind a wrapper script, a client such as Bazel
+    /// must learn about the cancellation to stop work its server owns.
+    fn allow_shutdown(&self, output: &mut io::PipeReader) -> io::Result<()> {
+        match killpg(Pid::from_raw(self.child.id() as i32), Signal::SIGTERM) {
             Ok(()) => (),
-            Err(Errno::ESRCH) => return Ok(()),
+            // macOS reports a group of unreaped processes as EPERM.
+            Err(Errno::ESRCH | Errno::EPERM) => return Ok(()),
             Err(error) => return Err(error.into()),
         }
         let deadline = Instant::now() + Duration::from_secs(1);
-        while !self.finished()? {
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
+        let mut buffer = [0_u8; 65536];
+        let mut open = true;
+        while Instant::now() < deadline {
+            if open {
+                match output.read(&mut buffer) {
+                    Ok(0) => open = false,
+                    Ok(_) => continue,
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                        ) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            if !open && self.finished()? {
                 break;
             }
-            std::thread::sleep(remaining.min(Duration::from_millis(10)));
+            std::thread::sleep(Duration::from_millis(10));
         }
         Ok(())
     }
@@ -220,7 +236,7 @@ pub fn capture(
     }
     if !child.cleaned {
         if matches!(mode, CaptureMode::MergedWithGrace) {
-            child.allow_shutdown()?;
+            child.allow_shutdown(&mut output)?;
         }
         captured.returncode = Some(child.stop()?);
     }

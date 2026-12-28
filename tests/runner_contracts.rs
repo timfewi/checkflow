@@ -12,6 +12,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
+#[path = "support/binaries.rs"]
+mod binaries;
+
 fn shell() -> PathBuf {
     env::split_paths(&env::var_os("PATH").expect("test PATH"))
         .map(|directory| directory.join("sh"))
@@ -56,6 +59,7 @@ impl Fixture {
         let ca = temporary.path().join("synthetic-ca.crt");
         fs::write(&ca, "synthetic certificate; not a credential").unwrap();
         let tools = Tools {
+            native_scan: false,
             rules,
             scanner: temporary.path().join("scanner"),
             docs: temporary.path().join("docs"),
@@ -114,14 +118,17 @@ impl Fixture {
         fs::write(&output_source, output).unwrap();
         let arguments = self.temporary.path().join("scanner-arguments");
         let copying = if report.is_some() {
-            format!("cp {} \"$report\"", quote(report_source.to_str().unwrap()))
+            format!(
+                "cat {} > \"$report\"",
+                quote(report_source.to_str().unwrap())
+            )
         } else {
             String::new()
         };
         script(
             &self.tools.scanner,
             &format!(
-                "printf '%s\\n' \"$@\" > {}\nreport=\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = --json-output ]; then shift; report=$1; fi\n  shift\ndone\n[ -n \"$report\" ]\n[ \"$SEMGREP_SEND_METRICS\" = off ]\n[ \"$SEMGREP_SETTINGS_FILE\" = \"$TMPDIR/semgrep-settings.yml\" ]\n[ \"$SEMGREP_LOG_FILE\" = \"$TMPDIR/semgrep.log\" ]\n{copying}\ncat {}\nexit {code}",
+                "printf '%s\\n' \"$@\" > {}\nreport=\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = --json-output ]; then shift; report=$1; fi\n  if [ \"$1\" = --json ]; then report=/dev/fd/3; exec 3>&1 1>&2; fi\n  shift\ndone\n[ -n \"$report\" ]\n[ \"$SEMGREP_SEND_METRICS\" = off ]\n[ \"$SEMGREP_SETTINGS_FILE\" = \"$TMPDIR/semgrep-settings.yml\" ]\n[ \"$SEMGREP_LOG_FILE\" = \"$TMPDIR/semgrep.log\" ]\n{copying}\ncat {}\nexit {code}",
                 quote(arguments.to_str().unwrap()),
                 quote(output_source.to_str().unwrap())
             ),
@@ -473,7 +480,14 @@ fn plan_is_read_only_private_and_reports_requirements_and_expected_warnings() {
 
 #[test]
 fn baseline_coverage_errors_and_malformed_reports_never_pass() {
-    let fixture = Fixture::new();
+    for native in [false, true] {
+        baseline_coverage_errors_and_malformed_reports_never_pass_in(native);
+    }
+}
+
+fn baseline_coverage_errors_and_malformed_reports_never_pass_in(native: bool) {
+    let mut fixture = Fixture::new();
+    fixture.tools.native_scan = native;
     fs::write(
         fixture.root.join(manifest::MANIFEST),
         "invalid project manifest",
@@ -564,7 +578,14 @@ fn baseline_coverage_errors_and_malformed_reports_never_pass() {
 
 #[test]
 fn baseline_only_known_sql_advisories_are_nonblocking_and_scanner_argv_is_pinned() {
-    let fixture = Fixture::new();
+    for native in [false, true] {
+        baseline_only_known_sql_advisories_are_nonblocking_and_scanner_argv_is_pinned_in(native);
+    }
+}
+
+fn baseline_only_known_sql_advisories_are_nonblocking_and_scanner_argv_is_pinned_in(native: bool) {
+    let mut fixture = Fixture::new();
+    fixture.tools.native_scan = native;
     let advisory = json!({"check_id":"python-review-formatted-sql","extra":{"severity":"WARNING"}});
     for (findings, errors, code, status) in [
         (
@@ -923,7 +944,8 @@ fn plan_cli_renders_expected_warnings_without_executing_or_leaking_argv() {
     )
     .unwrap();
     for json_output in [false, true] {
-        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_project-check"));
+        let mut command =
+            std::process::Command::new(binaries::resolve(env!("CARGO_BIN_EXE_project-check")));
         command.current_dir(&fixture.root).args(["fast", "--plan"]);
         if json_output {
             command.arg("--json");
@@ -962,7 +984,14 @@ fn plan_cli_renders_expected_warnings_without_executing_or_leaking_argv() {
 
 #[test]
 fn baseline_tooling_requirements_are_checked_without_running_scanner() {
+    for native in [false, true] {
+        baseline_tooling_requirements_are_checked_without_running_scanner_in(native);
+    }
+}
+
+fn baseline_tooling_requirements_are_checked_without_running_scanner_in(native: bool) {
     let mut fixture = Fixture::new();
+    fixture.tools.native_scan = native;
     fixture.tools.rules = fixture.temporary.path().join("missing-rules");
     let result = fixture.baseline();
     assert_eq!(result["status"], "blocked");
@@ -1255,4 +1284,56 @@ fn host_task_exhaustion_is_an_environment_blocker_not_a_code_failure() {
     // An ordinary failure that merely mentions threads stays a failure.
     fs::write(&output, "thread test failed\n").unwrap();
     assert_eq!(fixture.execute(&check)["status"], "failed");
+}
+
+#[test]
+fn native_scanner_names_locations_and_bounds_both_streams() {
+    let mut fixture = Fixture::new();
+    fixture.tools.native_scan = true;
+    let report = json!({
+        "paths":{"scanned":["a.sh"]},
+        "results":[{"check_id":"rule","path":"a.sh","start":{"line":7},"extra":{"severity":"ERROR","message":"Fix it.\nDetails"}}],
+        "errors":[{"message":"Syntax error at line b.sh:3:\n excerpt"}]
+    });
+    fixture.scanner(Some(&report), "", 0);
+    let result = fixture.baseline();
+    assert_eq!(result["status"], "failed");
+    assert!(diagnostics(&result).contains("a.sh:7: rule: Fix it.\n"));
+    assert!(diagnostics(&result).contains("scanner: Syntax error at line b.sh:3:\n"));
+    assert!(!diagnostics(&result).contains("excerpt"));
+    let arguments = fs::read_to_string(fixture.temporary.path().join("scanner-arguments")).unwrap();
+    assert!(arguments.starts_with("scan\n--experimental\n--quiet\n--json\n"));
+
+    for overflow in [
+        "dd if=/dev/zero bs=65536 count=65 >&2 2>/dev/null",
+        "dd if=/dev/zero bs=65536 count=257 2>/dev/null",
+    ] {
+        script(&fixture.tools.scanner, overflow);
+        let result = fixture.baseline();
+        assert_eq!(result["status"], "failed", "{overflow}");
+        assert_eq!(result["reason"], "output_limit", "{overflow}");
+    }
+}
+
+#[test]
+fn timeout_lets_wrapped_clients_cancel_but_stays_bounded() {
+    let fixture = Fixture::new();
+    let marker = fixture.temporary.path().join("cancelled");
+    let mut check = fixture.check(
+        "client",
+        &format!(
+            "sh -c 'trap \"sleep 0.1; printf done > \\\"$1\\\"; exit\" TERM; while :; do sleep 0.02; done' client {}",
+            quote(marker.to_str().unwrap())
+        ),
+    );
+    check.timeout_seconds = 0.3;
+    let result = fixture.execute(&check);
+    assert_eq!(result["reason"], "timeout");
+    assert_eq!(fs::read_to_string(&marker).unwrap(), "done");
+
+    let mut check = fixture.check("stubborn", "trap '' TERM\nwhile :; do sleep 0.02; done");
+    check.timeout_seconds = 0.1;
+    let started = std::time::Instant::now();
+    assert_eq!(fixture.execute(&check)["reason"], "timeout");
+    assert!(started.elapsed() < std::time::Duration::from_secs(3));
 }
