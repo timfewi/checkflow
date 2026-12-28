@@ -134,6 +134,9 @@ fn rebase_snapshot(
 }
 
 pub fn watch(root: &Path, output: Output, tools: &Tools, signals: &Signals) -> Result<()> {
+    // Stamp the manifest before reading it: a repair that follows the first
+    // blocked report must still count as a change.
+    let mut previous = snapshot(root, &["*".into()], signals)?;
     let mut document = match manifest::load(root) {
         Ok(document) => document,
         Err(error) => {
@@ -142,7 +145,7 @@ pub fn watch(root: &Path, output: Output, tools: &Tools, signals: &Signals) -> R
         }
     };
     let mut filters = compile_patterns(&document.watch_ignore, signals)?;
-    let mut previous = snapshot_filtered(root, &filters, signals)?;
+    rebase_snapshot(root, &mut previous, &filters, signals)?;
     if document.version != 0 {
         runner::run(root, &document, "fast", output, tools, signals, None)?;
     }
