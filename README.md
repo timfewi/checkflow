@@ -105,6 +105,9 @@ cargo test --locked --features test-support
 cargo build --release --locked --bin project-check --bin project-docs
 ```
 
+With Nix, `just rust` and `just fast` build and test through Bazel, which reuses
+unchanged crates and test results. See the [guide](./docs/guide.md#work-on-this-repository).
+
 The feature builds a native child-process fixture for the common contracts; it
 is excluded from installed packages. Unix-specific signal and shell contracts
 remain additional tests. Run `bash scripts/package TARGET /new/output/directory`

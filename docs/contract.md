@@ -21,7 +21,8 @@ Run commands from the project root. See the [guide](guide.md) for examples.
   Failure takes precedence over a blocker. CLI usage errors exit `2`.
   A migration preview that finds an upgrade is needed exits `1`.
 - `blocked` means a prerequisite is missing or unusable, not that the code
-  passed. A check timeout or output overflow fails the check. A baseline with
+  passed. A check timeout or output overflow fails the check. The runner then
+  sends SIGTERM to its process group and SIGKILL after at most one second. A baseline with
   no supported files is `not applicable`; parser errors fail it. A run with
   no applicable checks does not pass.
 
@@ -33,6 +34,9 @@ Run commands from the project root. See the [guide](guide.md) for examples.
 | JavaScript and TypeScript | Disabling TLS verification in selected Node.js APIs or the environment |
 | Go and Rust | Disabling certificate or hostname checks in selected client APIs |
 | Bash and `package.json` scripts | Piping downloads into shells and disabling selected npm or Bun verification checks |
+
+TypeScript declaration files (`.d.ts`) contain no executable code. The Nix
+package skips them, the portable archive scans them.
 
 Only a `WARNING` from `python-review-formatted-sql` is advisory. All other
 findings and parser errors fail the scan. The JSON field `language_coverage`

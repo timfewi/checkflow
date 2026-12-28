@@ -177,6 +177,27 @@ absolute executable paths, shell-specific PATH overrides, direct pip or Go
 commands and tools invoked from inside another environment may bypass them.
 For CI, invoke `check-supply-chain` explicitly before the build.
 
+## Check a Bazel project
+
+Declare Bazel like any other command, with `bazel` in the devShell:
+
+```json
+{
+  "name": "bazel-test",
+  "argv": ["bazel", "test", "--lockfile_mode=error", "--color=no", "--curses=no", "--noshow_progress", "//..."],
+  "requires": ["bazel"],
+  "timeout_seconds": 1800,
+  "warnings": "report",
+  "profiles": ["fast", "full"]
+}
+```
+
+Bazel prints compiler warnings only when an action runs, not on a cache hit.
+Enforce them in the build (for example `-Werror`) instead of `"warnings": "fail"`.
+Export variables such as `CC` from the devShell itself: the runner does not
+execute a `shellHook`. Keep options that affect analysis under `build` in
+`.bazelrc`, or alternating commands discard the analysis cache.
+
 ## Use the runner from a coding agent
 
 Use `project-check fast --plan --changed --json` to check prerequisites and
@@ -209,8 +230,18 @@ Edit the template, not the generated file.
 
 ## Work on this repository
 
-- `just rust` checks formatting, runs Clippy, and tests the working-tree Rust.
-- `just fast` runs the full repository gate, including the portable Semgrep baseline.
+- `just rust` runs rustfmt, Clippy and all tests through Bazel.
+- `just fast` runs the full repository gate, including the portable Semgrep
+  baseline, with a runner that Bazel builds from the working tree.
+- `just repin` updates `Cargo.Bazel.lock` and `MODULE.bazel.lock` after a change
+  to `Cargo.lock` or `MODULE.bazel`. Commit them together.
+- `just build` builds the Nix package. It recompiles all dependencies after any
+  source change. CI always builds it, so run it locally after changing `packages/`.
+
+Bazel uses the Rust toolchain from `flake.lock` through devShell variables. It
+currently covers Linux x64; on ARM64 the gate builds the Nix derivation instead.
+Worktrees share a disk cache in `~/.cache/project-check/bazel-disk` (limit 5 GB).
+An idle Bazel server exits after 30 minutes.
 - If `just` is not installed, enter the pinned shell with
   `nix develop --no-write-lock-file` first. Use `just` to list all recipes.
 

@@ -16,16 +16,20 @@ binaries and pins Semgrep, its rules, and the CA bundle.
    lists the language coverage and blocking policy. Dependency checks use a
    [separate command](guide.md#check-lockfiles-before-installing) so the baseline
    needs no advisory database or network access.
+   The Nix package uses Semgrep's native front end (`native_scan` in its
+   `tools.json`). Portable archives keep the slower Python front end.
 3. [`environment.rs`](../src/environment.rs) loads the declared Nix devShell, if any,
-   once per run or plan. It uses exported variables, with the devShell's `PATH`
-   first, without executing shell hooks. The baseline uses neither.
+   once per run or plan. In a run this happens while the baseline scans. It uses
+   exported variables, with the devShell's `PATH` first, without executing shell
+   hooks. The baseline uses neither.
 4. If `.dependency-docs.json` exists, a `fast` or `full` run uses
    [`project-docs`](../src/docs.rs) to refresh the declared Markdown before the
    project checks. The renderer reads files or an explicit offline Nix attribute.
    It reads Python literals without importing or running Python code.
 5. The runner starts each selected command directly with its argument list.
    [`process.rs`](../src/process.rs) bounds time and captured output and cleans up
-   the owned process group on timeout or interruption.
+   the owned process group on timeout or interruption. SIGTERM comes first so a
+   client can cancel work that runs outside the group, such as a Bazel server.
 6. [`diagnostics.rs`](../src/diagnostics.rs) classifies command output and counts
    exact warning exceptions. [`report.rs`](../src/report.rs) accounts for the
    encoded size of each full record before projecting a summary. It reserves
