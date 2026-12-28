@@ -36,8 +36,6 @@ not a complete installation.
 | --- | --- |
 | Linux x64 | Ubuntu 22.04 / glibc 2.35 baseline; Python 3.10+ with `venv` |
 | Linux ARM64 | Ubuntu 22.04 / glibc 2.35 baseline; Python 3.10+ with `venv` |
-| macOS Apple Silicon | ARM64 Python 3.10+ with `venv` |
-| macOS Intel | x64 Python 3.10+; portable scanner pinned to Intel-compatible Semgrep 1.182.0 |
 
 The workflow runs native contracts and a real scanner replay on each native
 target; a cross-compile alone is not evidence of runtime support. Other Linux
@@ -119,11 +117,6 @@ uv pip compile --universal --python-version 3.10 --generate-hashes --no-header \
   packaging/semgrep.in --output-file packaging/semgrep-requirements.txt
 ```
 
-Semgrep 1.183+ no longer supplies an Intel macOS engine. The portable lock stays
-at 1.182.0 and pins `cryptography` to 48.0.1 only on Intel macOS to retain prebuilt
-wheels; other platforms retain their separately resolved dependency versions.
-Nix retains its separately pinned scanner. The Nix flake exports the
-complete runner, core, renderer, dev shells and native test checks for Linux
-x64/ARM64 and Apple Silicon macOS. The pinned nixpkgs has dropped Intel macOS
-entirely, so Intel Mac users should use the native Rust binaries and portable
-installer. Intel macOS remains covered by the native CI job.
+Nix retains its separately pinned scanner. The Nix flake exports the complete
+runner, core, renderer, dev shells and native test checks for Linux x64 and
+ARM64. No other operating system is supported.

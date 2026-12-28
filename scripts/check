@@ -30,13 +30,9 @@ query_paths() {
   fi
 
   query_paths --cached --others --exclude-standard -- '*.nix' > "$paths"
-  # Use positional arguments for NUL-delimited paths on macOS Bash 3.2.
-  set --
-  while IFS= read -r -d '' path; do
-    set -- "$@" "$path"
-  done < "$paths"
+  mapfile -d '' -t nix_files < "$paths"
   just --fmt --check
-  nix fmt --no-write-lock-file -- --check "$@"
+  nix fmt --no-write-lock-file -- --check "${nix_files[@]}"
 )
 
 verify_rust() {

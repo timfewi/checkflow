@@ -60,7 +60,6 @@ pkgs.rustPlatform.buildRustPackage {
     platforms = [
       "x86_64-linux"
       "aarch64-linux"
-      "aarch64-darwin"
     ];
     mainProgram = "project-check";
   };

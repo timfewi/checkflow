@@ -37,8 +37,7 @@ impl OwnedChild {
     fn allow_shutdown(&self, output: &mut io::PipeReader) -> io::Result<()> {
         match killpg(Pid::from_raw(self.child.id() as i32), Signal::SIGTERM) {
             Ok(()) => (),
-            // macOS reports a group of unreaped processes as EPERM.
-            Err(Errno::ESRCH | Errno::EPERM) => return Ok(()),
+            Err(Errno::ESRCH) => return Ok(()),
             Err(error) => return Err(error.into()),
         }
         let deadline = Instant::now() + Duration::from_secs(1);

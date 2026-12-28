@@ -33,7 +33,6 @@ fn script(path: &Path, code: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn capture_waits_briefly_for_a_program_still_open_for_writing() {
     let root = tempfile::tempdir().unwrap();
@@ -461,7 +460,6 @@ fn wait_path(path: &Path) {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
-#[cfg(target_os = "linux")]
 fn running(pid: i32) -> bool {
     fs::read_to_string(format!("/proc/{pid}/stat"))
         .ok()
@@ -491,9 +489,6 @@ fn sigint_and_sigterm_clean_up_the_owned_check_group() {
         let heartbeat = package.project.join("heartbeat");
         wait_path(&heartbeat);
         assert_eq!(running_cli.signal_and_wait(signal), code);
-        // Observe the owned descendant's work directly. This also works in a
-        // Darwin Nix sandbox without an impure host ps or a procfs mount, and
-        // does not mistake an exited but not-yet-reaped zombie for a survivor.
         let length = fs::metadata(&heartbeat).unwrap().len();
         std::thread::sleep(Duration::from_millis(250));
         assert_eq!(
@@ -501,7 +496,6 @@ fn sigint_and_sigterm_clean_up_the_owned_check_group() {
             length,
             "owned check child kept running after signal"
         );
-        #[cfg(target_os = "linux")]
         assert!(!running(pid), "owned check child survived signal");
     }
 }
@@ -544,7 +538,6 @@ fn interrupting_automatic_docs_cleans_up_its_separate_evaluation_group() {
     let length = fs::metadata(&heartbeat).unwrap().len();
     std::thread::sleep(Duration::from_millis(250));
     assert_eq!(fs::metadata(&heartbeat).unwrap().len(), length);
-    #[cfg(target_os = "linux")]
     assert!(!running(pid), "documentation evaluation survived signal");
     running_cli.known_child = None;
     assert!(!package.project.join("generated.md").exists());
