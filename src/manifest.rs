@@ -1,5 +1,5 @@
 use crate::diagnostics;
-use crate::util::{atomic_write, is_link, parse_json, read_limited, resolve_inside};
+use crate::util::{atomic_write, parse_json, read_limited, resolve_inside};
 use crate::{Error, MAX_MANIFEST_BYTES, Result};
 use regex::Regex;
 use serde::Serialize;
@@ -534,7 +534,7 @@ fn preserve_layout(text: &str, document: &Value, upgraded: &Value) -> Option<Str
 
 fn regular_manifest(path: &Path) -> Result<()> {
     let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_file() || is_link(&metadata) {
+    if !metadata.is_file() {
         return Err(Error::new(format!(
             "{MANIFEST} migration requires a regular, non-symlink file"
         )));
@@ -860,17 +860,6 @@ mod tests {
             declared["checks"][0]["cwd"] = cwd;
             invalid(root.path(), &declared, "cwd must be relative");
         }
-        #[cfg(windows)]
-        for cwd in [
-            r"\rooted",
-            r"C:drive-relative",
-            r"C:\absolute",
-            r"\\server\share",
-        ] {
-            let mut declared = document(2);
-            declared["checks"][0]["cwd"] = json!(cwd);
-            invalid(root.path(), &declared, "cwd must be relative");
-        }
         let mut declared = document(2);
         declared["checks"][0]["cwd"] = json!("not-yet-created/subdirectory");
         validate(root.path(), &declared).unwrap();
@@ -1109,7 +1098,6 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "concurrent edit");
     }
 
-    #[cfg(unix)]
     #[test]
     fn migration_ignores_fixed_temporary_symlink_and_refuses_manifest_symlink() {
         use std::os::unix::fs::symlink;

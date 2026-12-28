@@ -49,7 +49,7 @@ impl Default for Tools {
             scanner: PathBuf::from("semgrep"),
             docs: env::current_exe()
                 .unwrap_or_default()
-                .with_file_name(format!("project-docs{}", env::consts::EXE_SUFFIX)),
+                .with_file_name("project-docs"),
             ca: None,
             nix: PathBuf::from("nix"),
         }
@@ -147,50 +147,11 @@ fn executable(path: &Path) -> bool {
     if !fs::metadata(path).is_ok_and(|metadata| metadata.is_file()) {
         return false;
     }
-    #[cfg(unix)]
-    {
-        nix::unistd::access(path, nix::unistd::AccessFlags::X_OK).is_ok()
-    }
-    #[cfg(windows)]
-    {
-        path.extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| {
-                extension.eq_ignore_ascii_case("exe") || extension.eq_ignore_ascii_case("com")
-            })
-    }
+    nix::unistd::access(path, nix::unistd::AccessFlags::X_OK).is_ok()
 }
 
 fn executable_candidate(path: PathBuf) -> Option<PathBuf> {
-    if executable(&path) {
-        return Some(path);
-    }
-    #[cfg(windows)]
-    if !path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| {
-            ["exe", "com", "bat", "cmd"]
-                .iter()
-                .any(|native| extension.eq_ignore_ascii_case(native))
-        })
-    {
-        // Restrict PATHEXT to native executables. Command would otherwise invoke
-        // cmd.exe implicitly for .bat/.cmd, violating the argv-only contract.
-        let extensions = env::var_os("PATHEXT").unwrap_or_else(|| ".EXE;.COM".into());
-        for extension in extensions.to_string_lossy().split(';') {
-            if !extension.eq_ignore_ascii_case(".exe") && !extension.eq_ignore_ascii_case(".com") {
-                continue;
-            }
-            let mut candidate = path.as_os_str().to_os_string();
-            candidate.push(extension);
-            let candidate = PathBuf::from(candidate);
-            if executable(&candidate) {
-                return Some(candidate);
-            }
-        }
-    }
-    None
+    executable(&path).then_some(path)
 }
 
 pub(crate) fn resolve_program(program: &str, cwd: &Path) -> Option<PathBuf> {
@@ -198,12 +159,7 @@ pub(crate) fn resolve_program(program: &str, cwd: &Path) -> Option<PathBuf> {
 }
 
 fn resolve_with_path(program: &str, cwd: &Path, path: Option<&OsStr>) -> Option<PathBuf> {
-    let explicit = program.contains('/')
-        || cfg!(windows) && program.contains('\\')
-        || Path::new(program)
-            .components()
-            .any(|part| matches!(part, Component::Prefix(_)));
-    if explicit {
+    if program.contains('/') {
         let path = Path::new(program);
         return executable_candidate(if path.is_absolute() {
             path.to_path_buf()
@@ -644,23 +600,9 @@ fn add_selection_notice(report: &mut Value, manifest: &Manifest, profile: &str) 
 }
 
 fn default_cache_home() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        env::var_os("LOCALAPPDATA")
-            .filter(|value| !value.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| {
-                env::var_os("USERPROFILE")
-                    .filter(|value| !value.is_empty())
-                    .map(|home| PathBuf::from(home).join("AppData/Local"))
-            })
-    }
-    #[cfg(unix)]
-    {
-        env::var_os("HOME")
-            .filter(|value| !value.is_empty())
-            .map(|home| PathBuf::from(home).join(".cache"))
-    }
+    env::var_os("HOME")
+        .filter(|value| !value.is_empty())
+        .map(|home| PathBuf::from(home).join(".cache"))
 }
 
 pub fn documentation_checks(
@@ -889,7 +831,7 @@ mod safety_regressions {
             "version": 2,
             "rules": "share/project-check/rules",
             "scanner": scanner,
-            "docs": format!("bin/project-docs{}", env::consts::EXE_SUFFIX),
+            "docs": "bin/project-docs",
             "ca": null
         });
         fs::write(
@@ -918,10 +860,7 @@ mod safety_regressions {
         let resolved = fs::canonicalize(&moved).unwrap();
         assert_eq!(after.rules, resolved.join("share/project-check/rules"));
         assert_eq!(after.scanner, resolved.join("lib/semgrep/scanner"));
-        assert_eq!(
-            after.docs,
-            resolved.join(format!("bin/project-docs{}", env::consts::EXE_SUFFIX))
-        );
+        assert_eq!(after.docs, resolved.join("bin/project-docs"));
     }
 
     #[test]
@@ -940,7 +879,6 @@ mod safety_regressions {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn portable_tooling_rejects_symlink_escape() {
         let temporary = tempfile::tempdir().unwrap();
@@ -976,24 +914,6 @@ mod safety_regressions {
         assert_eq!(tools.ca, Some(ca));
     }
 
-    #[cfg(windows)]
-    #[test]
-    fn windows_resolution_adds_exe_and_rejects_implicit_batch_scripts() {
-        let temporary = tempfile::tempdir().unwrap();
-        let root = temporary.path();
-        fs::write(root.join("native.exe"), "native fixture").unwrap();
-        fs::write(root.join("native.v2.exe"), "native fixture").unwrap();
-        fs::write(root.join("implicit.cmd"), "batch fixture").unwrap();
-        fs::write(root.join("implicit.bat"), "batch fixture").unwrap();
-        assert!(program_available("./native", root, None));
-        assert!(program_available("./native.exe", root, None));
-        assert!(program_available("./native.v2", root, None));
-        assert!(!program_available("./implicit", root, None));
-        assert!(!program_available("./implicit.cmd", root, None));
-        assert!(!program_available("./implicit.bat", root, None));
-    }
-
-    #[cfg(unix)]
     #[test]
     fn prerequisites_observe_the_callers_execute_permission_class() {
         let root = tempfile::tempdir().unwrap();

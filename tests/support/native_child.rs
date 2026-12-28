@@ -122,7 +122,6 @@ fn run(arguments: &[String]) -> io::Result<()> {
                 let _ = child.wait();
             }
         }
-        #[cfg(unix)]
         "close-output" => {
             nix::unistd::close(1)?;
             nix::unistd::close(2)?;

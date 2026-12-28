@@ -1,5 +1,5 @@
 {
-  "checksum": "3e559f5bf8a1a67d0399386c2fc1c4e5a52c2fec717c2953406ac5037e04dd2b",
+  "checksum": "d99ec11450fd3c4c229a2692d9a0007a7d308ab20e123c5ee3262341627dc4aa",
   "crates": {
     "aho-corasick 1.1.5": {
       "common_attrs": {
@@ -309,37 +309,6 @@
         }
       ]
     },
-    "ctrlc 3.5.0": {
-      "common_attrs": {
-        "deps": {
-          "common": [],
-          "selects": {
-            "cfg(target_vendor = \"apple\")": [
-              {"id": "dispatch 0.2.0", "target": "dispatch"}
-            ],
-            "cfg(unix)": [
-              {"id": "nix 0.30.1", "target": "nix"}
-            ],
-            "cfg(windows)": [
-              {"id": "windows-sys 0.61.2", "target": "windows_sys"}
-            ]
-          }
-        },
-        "edition": "2021"
-      },
-      "license": "MIT/Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "881c5d0a13b2f1498e2306e82cbada78390e152d4b1378fb28a84f4dcd0dc4f3",
-          "url": "https://static.crates.io/crates/ctrlc/3.5.0/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "ctrlc", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
     "digest 0.11.3": {
       "common_attrs": {
         "crate_features": ["alloc", "block-api", "default", "oid"],
@@ -360,21 +329,6 @@
       "targets": [
         {
           "Library": {"crate_name": "digest", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "dispatch 0.2.0": {
-      "common_attrs": {"edition": "2018"},
-      "license": "MIT",
-      "repository": {
-        "Http": {
-          "sha256": "bd0c93bb4b0c6d9b77f4435b0ae98c24d17f1c45b2ff844c6151a07256ca923b",
-          "url": "https://static.crates.io/crates/dispatch/0.2.0/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "dispatch", "crate_root": "src/lib.rs"}
         }
       ]
     },
@@ -809,99 +763,6 @@
         }
       ]
     },
-    "mio 1.2.4": {
-      "common_attrs": {
-        "deps": {
-          "common": [],
-          "selects": {
-            "cfg(any(unix, target_os = \"hermit\", target_os = \"wasi\"))": [
-              {"id": "libc 0.2.191", "target": "libc"}
-            ],
-            "cfg(target_os = \"wasi\")": [
-              {"id": "wasi 0.11.1+wasi-snapshot-preview1", "target": "wasi"}
-            ],
-            "cfg(windows)": [
-              {"id": "windows-sys 0.61.2", "target": "windows_sys"}
-            ]
-          }
-        },
-        "edition": "2021"
-      },
-      "license": "MIT",
-      "repository": {
-        "Http": {
-          "sha256": "1788edb87fdc09c7e26304471e2f5be8cdefb1b6930d6e3985fc02ff53bf86ee",
-          "url": "https://static.crates.io/crates/mio/1.2.4/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "mio", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "nix 0.30.1": {
-      "build_script_attrs": {
-        "deps": [
-          {"id": "cfg_aliases 0.2.2", "target": "cfg_aliases"}
-        ]
-      },
-      "common_attrs": {
-        "deps": [
-          {"id": "bitflags 2.13.2", "target": "bitflags"},
-          {"id": "cfg-if 1.0.5", "target": "cfg_if"},
-          {"id": "libc 0.2.191", "target": "libc"}
-        ],
-        "edition": "2021",
-        "extra_deps": [":build_script_build"]
-      },
-      "license": "MIT",
-      "repository": {
-        "Http": {
-          "sha256": "74523f3a35e05aba87a1d978330aef40f67b0304ac79c1c00b294c9830543db6",
-          "url": "https://static.crates.io/crates/nix/0.30.1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "nix", "crate_root": "src/lib.rs"}
-        },
-        {
-          "BuildScript": {"crate_name": "build_script_build", "crate_root": "build.rs"}
-        }
-      ]
-    },
-    "nix 0.31.4": {
-      "build_script_attrs": {
-        "deps": [
-          {"id": "cfg_aliases 0.2.2", "target": "cfg_aliases"}
-        ]
-      },
-      "common_attrs": {
-        "deps": [
-          {"id": "bitflags 2.13.2", "target": "bitflags"},
-          {"id": "cfg-if 1.0.5", "target": "cfg_if"},
-          {"id": "libc 0.2.191", "target": "libc"}
-        ],
-        "edition": "2021",
-        "extra_deps": [":build_script_build"]
-      },
-      "license": "MIT",
-      "repository": {
-        "Http": {
-          "sha256": "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7",
-          "url": "https://static.crates.io/crates/nix/0.31.4/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "nix", "crate_root": "src/lib.rs"}
-        },
-        {
-          "BuildScript": {"crate_name": "build_script_build", "crate_root": "build.rs"}
-        }
-      ]
-    },
     "nix 0.32.0": {
       "build_script_attrs": {
         "deps": [
@@ -1154,55 +1015,24 @@
         }
       ]
     },
-    "process-wrap 10.0.1": {
-      "common_attrs": {
-        "deps": [
-          {"id": "indexmap 2.15.0", "target": "indexmap"}
-        ],
-        "edition": "2024"
-      },
-      "license": "Apache-2.0 OR MIT",
-      "repository": {
-        "Http": {
-          "sha256": "1f21b97672d2dc848e7b25701ab4535618b92f4861c13cc3f7f7bed52ad3c8da",
-          "url": "https://static.crates.io/crates/process-wrap/10.0.1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "process_wrap", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
     "project-check 0.1.0": {
       "common_attrs": {
-        "deps": {
-          "common": [
-            {"id": "num-bigint 0.4.8", "target": "num_bigint"},
-            {"id": "regex 1.13.1", "target": "regex"},
-            {"id": "ruff_python_ast 0.0.25", "target": "ruff_python_ast"},
-            {"id": "ruff_python_parser 0.0.25", "target": "ruff_python_parser"},
-            {"id": "serde 1.0.229", "target": "serde"},
-            {"id": "serde_json 1.0.157", "target": "serde_json"},
-            {"id": "sha2 0.11.1", "target": "sha2"},
-            {"id": "tempfile 3.27.0", "target": "tempfile"},
-            {"id": "toml 1.2.1+spec-1.1.0", "target": "toml"},
-            {"id": "toml_parser 1.1.5+spec-1.1.0", "target": "toml_parser"},
-            {"id": "zmij 1.0.23", "target": "zmij"}
-          ],
-          "selects": {
-            "cfg(unix)": [
-              {"id": "nix 0.32.0", "target": "nix"},
-              {"id": "rustix 1.1.6", "target": "rustix"},
-              {"id": "signal-hook 0.4.6", "target": "signal_hook"}
-            ],
-            "cfg(windows)": [
-              {"id": "ctrlc 3.5.0", "target": "ctrlc"},
-              {"id": "mio 1.2.4", "target": "mio"},
-              {"id": "process-wrap 10.0.1", "target": "process_wrap"}
-            ]
-          }
-        },
+        "deps": [
+          {"id": "nix 0.32.0", "target": "nix"},
+          {"id": "num-bigint 0.4.8", "target": "num_bigint"},
+          {"id": "regex 1.13.1", "target": "regex"},
+          {"id": "ruff_python_ast 0.0.25", "target": "ruff_python_ast"},
+          {"id": "ruff_python_parser 0.0.25", "target": "ruff_python_parser"},
+          {"id": "rustix 1.1.6", "target": "rustix"},
+          {"id": "serde 1.0.229", "target": "serde"},
+          {"id": "serde_json 1.0.157", "target": "serde_json"},
+          {"id": "sha2 0.11.1", "target": "sha2"},
+          {"id": "signal-hook 0.4.6", "target": "signal_hook"},
+          {"id": "tempfile 3.27.0", "target": "tempfile"},
+          {"id": "toml 1.2.1+spec-1.1.0", "target": "toml"},
+          {"id": "toml_parser 1.1.5+spec-1.1.0", "target": "toml_parser"},
+          {"id": "zmij 1.0.23", "target": "zmij"}
+        ],
         "edition": "2024"
       },
       "license": "MIT",
@@ -2286,156 +2116,6 @@
         }
       ]
     },
-    "wasi 0.11.1+wasi-snapshot-preview1": {
-      "common_attrs": {"edition": "2018"},
-      "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
-      "repository": {
-        "Http": {
-          "sha256": "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b",
-          "url": "https://static.crates.io/crates/wasi/0.11.1+wasi-snapshot-preview1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "wasi", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows 0.62.2": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-collections 0.3.2", "target": "windows_collections"},
-          {"id": "windows-core 0.62.2", "target": "windows_core"},
-          {"id": "windows-future 0.3.2", "target": "windows_future"},
-          {"id": "windows-numerics 0.3.1", "target": "windows_numerics"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "527fadee13e0c05939a6a05d5bd6eec6cd2e3dbd648b9f8e447c6518133d8580",
-          "url": "https://static.crates.io/crates/windows/0.62.2/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-collections 0.3.2": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-core 0.62.2", "target": "windows_core"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "23b2d95af1a8a14a3c7367e1ed4fc9c20e0a26e79551b1454d72583c97cc6610",
-          "url": "https://static.crates.io/crates/windows-collections/0.3.2/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows_collections", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-core 0.62.2": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-link 0.2.1", "target": "windows_link"},
-          {"id": "windows-result 0.4.1", "target": "windows_result"},
-          {"id": "windows-strings 0.5.1", "target": "windows_strings"}
-        ],
-        "edition": "2021",
-        "proc_macro_deps": [
-          {"id": "windows-implement 0.60.2", "target": "windows_implement"},
-          {"id": "windows-interface 0.59.3", "target": "windows_interface"}
-        ]
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb",
-          "url": "https://static.crates.io/crates/windows-core/0.62.2/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows_core", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-future 0.3.2": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-core 0.62.2", "target": "windows_core"},
-          {"id": "windows-link 0.2.1", "target": "windows_link"},
-          {"id": "windows-threading 0.2.1", "target": "windows_threading"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "e1d6f90251fe18a279739e78025bd6ddc52a7e22f921070ccdc67dde84c605cb",
-          "url": "https://static.crates.io/crates/windows-future/0.3.2/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows_future", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-implement 0.60.2": {
-      "common_attrs": {
-        "deps": [
-          {"id": "proc-macro2 1.0.107", "target": "proc_macro2"},
-          {"id": "quote 1.0.47", "target": "quote"},
-          {"id": "syn 2.0.119", "target": "syn"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf",
-          "url": "https://static.crates.io/crates/windows-implement/0.60.2/download"
-        }
-      },
-      "targets": [
-        {
-          "ProcMacro": {"crate_name": "windows_implement", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-interface 0.59.3": {
-      "common_attrs": {
-        "deps": [
-          {"id": "proc-macro2 1.0.107", "target": "proc_macro2"},
-          {"id": "quote 1.0.47", "target": "quote"},
-          {"id": "syn 2.0.119", "target": "syn"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358",
-          "url": "https://static.crates.io/crates/windows-interface/0.59.3/download"
-        }
-      },
-      "targets": [
-        {
-          "ProcMacro": {"crate_name": "windows_interface", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
     "windows-link 0.2.1": {
       "common_attrs": {"edition": "2021"},
       "license": "MIT OR Apache-2.0",
@@ -2448,67 +2128,6 @@
       "targets": [
         {
           "Library": {"crate_name": "windows_link", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-numerics 0.3.1": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-core 0.62.2", "target": "windows_core"},
-          {"id": "windows-link 0.2.1", "target": "windows_link"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "6e2e40844ac143cdb44aead537bbf727de9b044e107a0f1220392177d15b0f26",
-          "url": "https://static.crates.io/crates/windows-numerics/0.3.1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows_numerics", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-result 0.4.1": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-link 0.2.1", "target": "windows_link"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5",
-          "url": "https://static.crates.io/crates/windows-result/0.4.1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows_result", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-strings 0.5.1": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-link 0.2.1", "target": "windows_link"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091",
-          "url": "https://static.crates.io/crates/windows-strings/0.5.1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows_strings", "crate_root": "src/lib.rs"}
         }
       ]
     },
@@ -2529,26 +2148,6 @@
       "targets": [
         {
           "Library": {"crate_name": "windows_sys", "crate_root": "src/lib.rs"}
-        }
-      ]
-    },
-    "windows-threading 0.2.1": {
-      "common_attrs": {
-        "deps": [
-          {"id": "windows-link 0.2.1", "target": "windows_link"}
-        ],
-        "edition": "2021"
-      },
-      "license": "MIT OR Apache-2.0",
-      "repository": {
-        "Http": {
-          "sha256": "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37",
-          "url": "https://static.crates.io/crates/windows-threading/0.2.1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {"crate_name": "windows_threading", "crate_root": "src/lib.rs"}
         }
       ]
     },
@@ -2591,11 +2190,8 @@
     }
   },
   "direct_deps": [
-    "ctrlc 3.5.0",
-    "mio 1.2.4",
     "nix 0.32.0",
     "num-bigint 0.4.8",
-    "process-wrap 10.0.1",
     "regex 1.13.1",
     "ruff_python_ast 0.0.25",
     "ruff_python_parser 0.0.25",
@@ -2613,10 +2209,10 @@
   "inputs": {
     "cargo_bazel_version": "0.18.0",
     "cargo_config": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-    "cargo_lock": "sha256:3d031eadc670817d40f4e5abfff02987a7c45feda491db49bc04e6b57c687754",
+    "cargo_lock": "sha256:b3c82fb39b613e916a72dc43bad6bf0388267a9ae897d582a78532e2f994c487",
     "direct_packages": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-    "manifests": "sha256:1aadbb566659edf0a1f59a7a238599797fc8e21174446a40140429ad083805ac",
-    "resolution": "sha256:a4f8d789c9282f2725070160891a3abfbaebe209a808f13eeca408242f58aef3",
+    "manifests": "sha256:c8e7fa6776e1872cef152101a000f8279cf28378b91c202cd880d4b7b6219d15",
+    "resolution": "sha256:1281db966f49fd840018d710a362b8d790f957ec9b882fd19b27d49816dc1ef6",
     "resolver_version": "2",
     "rustc_cfgs": "sha256:0851ad7cc2f91cb0facedd217f98c2ccbccd1643c7125f1d830240b058950103",
     "rustc_release": "sha256:d479b9199c8d7c7fce0903f3d4f754919b87eeaabdaffb8de4468f66d688e2ce",

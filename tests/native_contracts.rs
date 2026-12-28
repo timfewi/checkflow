@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 #![cfg(feature = "test-support")]
 
-//! Behavioral contracts shared by Windows, macOS and Linux. The fixture is a
+//! Behavioral contracts shared by all supported platforms. The fixture is a
 //! native executable: none of these tests needs a shell or an installed scanner.
 
 use project_check::MAX_OUTPUT_BYTES;
@@ -133,7 +133,6 @@ fn native_timeout_cleans_descendants_and_inherited_pipes() {
 }
 
 #[test]
-#[cfg(unix)]
 fn native_timeout_still_applies_after_both_output_pipes_close() {
     let started = Instant::now();
     let result = capture(
@@ -146,10 +145,6 @@ fn native_timeout_still_applies_after_both_output_pipes_close() {
     .unwrap();
     assert_eq!(result.failure, Some(CaptureFailure::Timeout));
     assert!(started.elapsed() < Duration::from_secs(3));
-}
-
-fn executable(name: &str) -> String {
-    format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
 struct Package {
@@ -165,11 +160,11 @@ impl Package {
         let prefix = directory.path().join("package with spaces ü");
         fs::create_dir_all(prefix.join("bin")).unwrap();
         fs::create_dir_all(prefix.join("share/project-check")).unwrap();
-        let binary = prefix.join("bin").join(executable("project-check"));
-        let docs = prefix.join("bin").join(executable("project-docs"));
+        let binary = prefix.join("bin").join("project-check");
+        let docs = prefix.join("bin").join("project-docs");
         binaries::install(env!("CARGO_BIN_EXE_project-check"), &binary);
         binaries::install(env!("CARGO_BIN_EXE_project-docs"), &docs);
-        let scanner = prefix.join("bin").join(executable("scanner"));
+        let scanner = prefix.join("bin").join("scanner");
         binaries::install(HELPER, &scanner);
         let rules = prefix.join("share/project-check/rules");
         fs::create_dir(&rules).unwrap();
@@ -264,15 +259,20 @@ fn installed_native_runner_plans_without_execution_and_runs_literal_arguments() 
 fn portable_bundle_keeps_working_after_its_entire_prefix_is_relocated() {
     let mut package = Package::new();
     let prefix = package.binary.parent().unwrap().parent().unwrap();
-    fs::write(prefix.join("share/project-check/tools.json"), json!({
-        "version":2,"scanner":format!("bin/{}", executable("scanner")),
-        "rules":"share/project-check/rules","docs":format!("bin/{}", executable("project-docs")),
-        "ca":null
-    }).to_string()).unwrap();
+    fs::write(
+        prefix.join("share/project-check/tools.json"),
+        json!({
+            "version":2,"scanner":"bin/scanner",
+            "rules":"share/project-check/rules","docs":"bin/project-docs",
+            "ca":null
+        })
+        .to_string(),
+    )
+    .unwrap();
     let relocated = package.directory.path().join("relocated package 東京");
     fs::rename(prefix, &relocated).unwrap();
-    package.binary = relocated.join("bin").join(executable("project-check"));
-    package.docs = relocated.join("bin").join(executable("project-docs"));
+    package.binary = relocated.join("bin").join("project-check");
+    package.docs = relocated.join("bin").join("project-docs");
     package.manifest(&[package.check("fixture", &["sleep", "0"])]);
     let (code, report) = package.report(&["fast", "--json"]);
     assert_eq!(code, 0);
@@ -284,24 +284,6 @@ fn portable_bundle_keeps_working_after_its_entire_prefix_is_relocated() {
             .unwrap()
             .contains("relocated package")
     );
-}
-
-#[test]
-#[cfg(windows)]
-fn windows_runner_refuses_implicit_batch_shell_execution() {
-    let package = Package::new();
-    fs::write(
-        package.project.join("implicit.cmd"),
-        "@echo escaped>escaped\r\n",
-    )
-    .unwrap();
-    let mut check = package.check("batch", &["sleep", "0"]);
-    check["argv"] = json!([".\\implicit.cmd"]);
-    package.manifest(&[check]);
-    let (code, report) = package.report(&["fast", "--json"]);
-    assert_eq!(code, 1);
-    assert_eq!(report["checks"][1]["status"], "blocked");
-    assert!(!package.project.join("escaped").exists());
 }
 
 #[test]

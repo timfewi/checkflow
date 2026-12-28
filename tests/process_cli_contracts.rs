@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-#![cfg(unix)]
-
 use nix::sys::signal::{Signal, kill, killpg};
 use nix::unistd::Pid;
 use project_check::MAX_OUTPUT_BYTES;

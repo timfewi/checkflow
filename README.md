@@ -29,7 +29,7 @@ The `Portable verification` workflow builds archives and checksums as CI
 artifacts. Publication as a GitHub Release is a separate operation. Download the
 artifact for your platform, check its SHA-256, and extract the `.tar.gz` before
 installing. The archive contains both Rust binaries, fixed rules, dependency
-hashes, and the two installers. A bare `cargo install` or copied executable is
+hashes, and the installer. A bare `cargo install` or copied executable is
 not a complete installation.
 
 | Native CI target | Runtime and scanner installation |
@@ -38,30 +38,18 @@ not a complete installation.
 | Linux ARM64 | Ubuntu 22.04 / glibc 2.35 baseline; Python 3.10+ with `venv` |
 | macOS Apple Silicon | ARM64 Python 3.10+ with `venv` |
 | macOS Intel | x64 Python 3.10+; portable scanner pinned to Intel-compatible Semgrep 1.182.0 |
-| Windows x64 | Native PowerShell installation; x64 Python 3.10+ with `venv`; Semgrep's Windows support is beta |
-| Windows WSL2 | Use the Linux archive or the Nix installation inside WSL2 |
-
-The Windows Rust binaries statically link the C runtime; CI checks their DLL imports.
 
 The workflow runs native contracts and a real scanner replay on each native
 target; a cross-compile alone is not evidence of runtime support. Other Linux
 distributions need compatible glibc and Python; Alpine/musl and other CPU
 architectures are not native archive targets. Nix can supply an isolated runtime
-on its supported Linux hosts. WSL2 follows the Linux path; it does not run native
-Windows project tools.
+on its supported Linux hosts. WSL2 follows the Linux path.
 
 From an extracted archive, choose a **new absolute installation directory**:
 
 ```sh
 bash install.sh --prefix "$HOME/.local/share/project-check/0.1.0" --python python3
 export PATH="$HOME/.local/share/project-check/0.1.0/bin:$PATH"
-```
-
-On Windows, run the extracted script in PowerShell:
-
-```powershell
-./install.ps1 -Prefix "$env:LOCALAPPDATA/Programs/project-check/0.1.0" -Python python
-$env:Path = "$env:LOCALAPPDATA/Programs/project-check/0.1.0/bin;$env:Path"
 ```
 
 These PATH changes affect the current terminal. Persist the same `bin` directory
@@ -90,8 +78,8 @@ project-check fast --plan --json
 ```
 
 The `baseline` profile needs no manifest. `fast` and `full` need the project's
-`.project-checks.json` and declared tools. For example, this check uses the same
-native command on all three operating systems:
+`.project-checks.json` and declared tools. For example, this check runs
+`cargo fmt`:
 
 ```json
 {
@@ -106,11 +94,7 @@ native command on all three operating systems:
 }
 ```
 
-On Windows, executable lookup supports native `.exe`/`.com` programs and explicit
-paths. `.cmd`/`.bat` shims do not trigger an implicit shell. Name an interpreter
-explicitly when a check needs one; for JavaScript tools, prefer `node` followed
-by the tool's script path. Manifest versions 1/2 retain their existing semantics;
-no checks are silently omitted because of the operating system. Nix commands and
+Manifest versions 1/2 retain their existing semantics. Nix commands and
 Nix documentation sources still require Nix; JSON/TOML/Python-literal sources do
 not. The repository's own authoritative gate intentionally remains Nix-based.
 

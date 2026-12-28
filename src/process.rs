@@ -1,16 +1,11 @@
 use crate::{Error, Result};
+use signal_hook::consts::{SIGINT, SIGTERM};
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-#[cfg(unix)]
 mod unix;
-#[cfg(windows)]
-mod windows;
-#[cfg(unix)]
 pub use unix::capture;
-#[cfg(windows)]
-pub use windows::capture;
 
 #[derive(Clone, Debug)]
 pub struct Signals(Arc<AtomicUsize>);
@@ -20,17 +15,8 @@ impl Signals {
     }
     pub fn install() -> io::Result<Self> {
         let signals = Self::none();
-        #[cfg(unix)]
-        {
-            use signal_hook::consts::{SIGINT, SIGTERM};
-            signal_hook::flag::register_usize(SIGINT, signals.0.clone(), SIGINT as usize)?;
-            signal_hook::flag::register_usize(SIGTERM, signals.0.clone(), SIGTERM as usize)?;
-        }
-        #[cfg(windows)]
-        {
-            let received = signals.0.clone();
-            ctrlc::set_handler(move || received.store(2, Ordering::Relaxed))
-                .map_err(io::Error::other)?;
+        for signal in [SIGINT, SIGTERM] {
+            signal_hook::flag::register_usize(signal, signals.0.clone(), signal as usize)?;
         }
         Ok(signals)
     }

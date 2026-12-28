@@ -6,49 +6,17 @@ use std::collections::HashSet;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
-#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-#[cfg(windows)]
-use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
-
-/// Include Windows junctions and other reparse points in the no-link policy.
-pub fn is_link(metadata: &fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-    }
-    #[cfg(not(windows))]
-    {
-        metadata.file_type().is_symlink()
-    }
-}
 
 pub(crate) fn open_regular(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
-    #[cfg(unix)]
     options.custom_flags(nix::fcntl::OFlag::O_NONBLOCK.bits());
-    #[cfg(windows)]
-    {
-        // Avoid opening named devices or following the final reparse point.
-        // Repeat the check on the opened handle to detect ordinary replacements.
-        let metadata = fs::symlink_metadata(path)?;
-        if !metadata.is_file() || is_link(&metadata) {
-            return Err(Error::new("input must be a regular, non-reparse file"));
-        }
-        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
-    }
     let file = options.open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
         return Err(Error::new("input must be a regular file"));
-    }
-    #[cfg(windows)]
-    if is_link(&metadata) {
-        return Err(Error::new("input must be a regular, non-reparse file"));
     }
     Ok(file)
 }
@@ -156,8 +124,6 @@ pub fn resolve_inside(root: &Path, relative: &str) -> Result<PathBuf> {
             "path must be relative without NUL or parent traversal",
         ));
     }
-    // Windows canonical paths carry a verbatim prefix; compare canonical roots
-    // as well as canonical candidates rather than mixing their spellings.
     let root = root.canonicalize()?;
     let candidate = root.join(path);
     let mut ancestor = candidate.as_path();
@@ -196,13 +162,7 @@ pub fn atomic_write(path: &Path, text: &str) -> Result<()> {
         .parent()
         .ok_or_else(|| Error::new("output has no parent"))?;
     let permissions = match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_file() && !is_link(&metadata) => {
-            #[cfg(windows)]
-            if metadata.permissions().readonly() {
-                return Err(Error::new("output is read-only"));
-            }
-            Some(metadata.permissions())
-        }
+        Ok(metadata) if metadata.is_file() => Some(metadata.permissions()),
         Ok(_) => return Err(Error::new("output must be a regular, non-symlink file")),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
@@ -210,25 +170,17 @@ pub fn atomic_write(path: &Path, text: &str) -> Result<()> {
     let mut temporary = tempfile::Builder::new()
         .prefix(".project-check-")
         .tempfile_in(parent)?;
-    #[cfg(unix)]
     temporary
         .as_file()
         .set_permissions(fs::Permissions::from_mode(
             permissions.map_or(0o644, |permissions| permissions.mode() & 0o777),
         ))?;
-    #[cfg(windows)]
-    if let Some(permissions) = permissions {
-        temporary.as_file().set_permissions(permissions)?;
-    }
     temporary.write_all(text.as_bytes())?;
     temporary.as_file().sync_all()?;
     // persist replaces the directory entry, never follows an existing symlink.
     temporary
         .persist(path)
         .map_err(|error| Error::new(error.error.to_string()))?;
-    // Windows does not support opening and flushing a directory through std.
-    // The new file is flushed before the platform's atomic replacement.
-    #[cfg(unix)]
     File::open(parent)?.sync_all()?;
     Ok(())
 }
@@ -262,20 +214,5 @@ mod tests {
         );
         assert!(resolve_inside(root.path(), "../outside").is_err());
         assert!(atomic_write(root.path(), "invalid").is_err());
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn windows_readonly_output_is_not_replaced() {
-        let root = tempfile::tempdir().unwrap();
-        let output = root.path().join("output");
-        fs::write(&output, "original").unwrap();
-        let writable = fs::metadata(&output).unwrap().permissions();
-        let mut readonly = writable.clone();
-        readonly.set_readonly(true);
-        fs::set_permissions(&output, readonly).unwrap();
-        assert!(atomic_write(&output, "replacement").is_err());
-        assert_eq!(fs::read_to_string(&output).unwrap(), "original");
-        fs::set_permissions(&output, writable).unwrap();
     }
 }

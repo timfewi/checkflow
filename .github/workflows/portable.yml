@@ -41,9 +41,6 @@ jobs:
           - os: macos-15-intel
             target: x86_64-apple-darwin
             python_arch: x64
-          - os: windows-2022
-            target: x86_64-pc-windows-msvc
-            python_arch: x64
     defaults:
       run:
         shell: bash
@@ -67,47 +64,12 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           bundle="$RUNNER_TEMP/project-check-bundle"
-          if [[ "$RUNNER_OS" == Windows ]]; then bundle="$(cygpath -u "$bundle")"; fi
           bash scripts/package "$TARGET" "$bundle"
-      - name: Verify Windows binaries do not require the VC runtime
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $reader = Join-Path $env:ProgramFiles 'LLVM/bin/llvm-readobj.exe'
-          $arguments = @('--coff-imports')
-          if (-not (Test-Path -LiteralPath $reader -PathType Leaf)) {
-            $command = Get-Command llvm-readobj.exe -ErrorAction SilentlyContinue
-            if ($null -ne $command) {
-              $reader = $command.Source
-            } else {
-              $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-              $reader = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
-              $arguments = @('/DEPENDENTS')
-            }
-          }
-          if (-not $reader -or -not (Test-Path -LiteralPath $reader -PathType Leaf)) {
-            throw 'No PE dependency inspector is available.'
-          }
-          foreach ($binary in @('project-check.exe', 'project-docs.exe')) {
-            $path = Join-Path $env:RUNNER_TEMP "project-check-bundle/bin/$binary"
-            $imports = & $reader @arguments $path
-            if ($LASTEXITCODE -ne 0) { throw "Could not inspect $binary dependencies." }
-            $imports | Write-Output
-            if (($imports -join "`n") -match '(?im)^\s*(?:Name:\s*)?(?:vcruntime|msvcp|msvcr|ucrtbase|api-ms-win-crt-)[^\r\n]*\.dll\s*$') {
-              throw "$binary depends on a dynamic C runtime."
-            }
-          }
-      - name: Install into a prefix containing spaces (Unix)
-        if: runner.os != 'Windows'
+      - name: Install into a prefix containing spaces
         run: bash "$RUNNER_TEMP/project-check-bundle/install.sh" --prefix "$RUNNER_TEMP/project check installed" --python python
-      - name: Install into a prefix containing spaces (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: '& "$env:RUNNER_TEMP/project-check-bundle/install.ps1" -Prefix "$env:RUNNER_TEMP/project check installed" -Python python'
       - name: Exercise the installed package and real scanner
         run: |
           installed_bin="$RUNNER_TEMP/project check installed/bin"
-          if [[ "$RUNNER_OS" == Windows ]]; then installed_bin="$(cygpath -u "$installed_bin")"; fi
           export PATH="$installed_bin:$PATH"
           export SEMGREP_SETTINGS_FILE="$RUNNER_TEMP/semgrep-settings.yml"
           export SEMGREP_LOG_FILE="$RUNNER_TEMP/semgrep.log"
@@ -115,7 +77,6 @@ jobs:
           cp tests/portable-quality/foreign.* "$RUNNER_TEMP/foreign/project/lib/"
           cp tests/portable-quality/package.jsonc "$RUNNER_TEMP/foreign/project/lib/package.json"
           scanner="$RUNNER_TEMP/project check installed/lib/semgrep/bin/semgrep"
-          if [[ "$RUNNER_OS" == Windows ]]; then scanner="$RUNNER_TEMP/project check installed/lib/semgrep/Scripts/semgrep.exe"; fi
           "$scanner" scan --config .semgrep/portable --strict --json --no-rewrite-rule-ids \
             --metrics=off --disable-version-check --jobs 1 "$RUNNER_TEMP/foreign/project/lib" > "$RUNNER_TEMP/scanner-report.json"
           python scripts/check-semgrep-tests.py "$RUNNER_TEMP/scanner-report.json" .semgrep/portable "$RUNNER_TEMP/foreign/project/lib"
@@ -130,11 +91,9 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          package_temp="$RUNNER_TEMP"
-          if [[ "$RUNNER_OS" == Windows ]]; then package_temp="$(cygpath -u "$package_temp")"; fi
-          cd "$package_temp/project-check-bundle"
-          tar -czf "$package_temp/project-check-$TARGET.tar.gz" .
-          cd "$package_temp"
+          cd "$RUNNER_TEMP/project-check-bundle"
+          tar -czf "$RUNNER_TEMP/project-check-$TARGET.tar.gz" .
+          cd "$RUNNER_TEMP"
           if command -v sha256sum >/dev/null; then
             sha256sum "project-check-$TARGET.tar.gz" > "project-check-$TARGET.tar.gz.sha256"
           else
