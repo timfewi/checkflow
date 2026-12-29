@@ -15,6 +15,5 @@ pkgs.runCommand "checkflow-0.1.0"
   ''
     mkdir -p "$out/bin" "$out/share/project-check"
     cp ${core}/bin/checkflow ${core}/bin/project-docs "$out/bin/"
-    ln -s checkflow "$out/bin/project-check"
     ln -s ${tooling} "$out/share/project-check/tools.json"
   ''

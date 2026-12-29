@@ -97,7 +97,7 @@ impl Fixture {
             .unwrap();
         let root = temporary.path().join("project");
         init(&root);
-        fs::create_dir(root.join(".checkflow")).unwrap();
+        fs::create_dir_all(root.join(".githooks/checks")).unwrap();
         fs::write(root.join("tracked.py"), "before\n").unwrap();
         git(&root, &["add", "."]);
         commit(&root, "fixture");

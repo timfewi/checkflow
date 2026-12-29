@@ -53,4 +53,4 @@ test:
 
 # Build both packaged binaries without creating result links or installing them.
 build:
-    nix build --no-link --max-jobs 1 --cores 2 --no-write-lock-file .#project-check .#project-docs
+    nix build --no-link --max-jobs 1 --cores 2 --no-write-lock-file .#checkflow .#project-docs

@@ -76,7 +76,7 @@ function nixPins(contents) {
     }
     if (/^(http|git):\/\//i.test(pin.url ?? "")) throw Error("insecure remote URL");
   }
-  if (local) console.error("project-check: review " + local + " local Nix path inputs separately");
+  if (local) console.error("checkflow: review " + local + " local Nix path inputs separately");
   return Object.keys(nodes).length - 1 - local;
 }
 
@@ -142,7 +142,7 @@ function scan(name, contents, ecosystem) {
     if (previous) return previous;
   }
   if (automatic && !compile) {
-    console.error("project-check: checking " + name + " against OSV" + (refresh ? " (refreshing)" : ""));
+    console.error("checkflow: checking " + name + " against OSV" + (refresh ? " (refreshing)" : ""));
   }
   const dir = mkdtempSync(join(tmpdir(), "project-check-"));
   try {
@@ -204,12 +204,12 @@ function verify(file) {
   if (!automatic) console.error(label + ": " + count + " resolved packages checked");
   if (automatic && !compile && findings.some(finding => !finding.malware)) {
     const total = findings.filter(finding => !finding.malware).length;
-    console.error("project-check: " + label + " has " + total + " advisories. Run check-supply-chain for details.");
+    console.error("checkflow: " + label + " has " + total + " advisories. Run check-supply-chain for details.");
   }
   for (const finding of findings) {
     if (automatic && !finding.malware) continue;
     const reason = finding.malware ? "blocked" : "advisory";
-    console.error("project-check: " + reason + " " + label + " " +
+    console.error("checkflow: " + reason + " " + label + " " +
       JSON.stringify(finding.name + "@" + finding.version) + " " + finding.id);
     if (finding.malware) process.exitCode = 1;
   }
@@ -237,7 +237,7 @@ for (const file of files.sort()) {
   try {
     verify(file);
   } catch (error) {
-    console.error("project-check: blocked " + JSON.stringify(relative(root, file)) + " " + error.message);
+    console.error("checkflow: blocked " + JSON.stringify(relative(root, file)) + " " + error.message);
     process.exitCode = 1;
   }
 }

@@ -214,8 +214,8 @@ mod tests {
     #[test]
     fn ignores_generated_files_but_not_manifest_and_tracks_restored_mtime_edits() {
         let root = tempfile::tempdir().unwrap();
-        fs::create_dir_all(root.path().join(".husky/checks")).unwrap();
-        fs::write(root.path().join(manifest::HUSKY_MANIFEST), "initial").unwrap();
+        fs::create_dir_all(root.path().join(".githooks/checks")).unwrap();
+        fs::write(root.path().join(manifest::MANIFEST), "initial").unwrap();
         fs::create_dir(root.path().join("target")).unwrap();
         fs::write(root.path().join("target/generated"), "a").unwrap();
         let before = snapshot(root.path(), &["*".into()], &Signals::none()).unwrap();
@@ -224,12 +224,12 @@ mod tests {
             before,
             snapshot(root.path(), &["*".into()], &Signals::none()).unwrap()
         );
-        let metadata = fs::metadata(root.path().join(manifest::HUSKY_MANIFEST)).unwrap();
+        let metadata = fs::metadata(root.path().join(manifest::MANIFEST)).unwrap();
         std::thread::sleep(Duration::from_millis(2));
-        fs::write(root.path().join(manifest::HUSKY_MANIFEST), "changed").unwrap();
+        fs::write(root.path().join(manifest::MANIFEST), "changed").unwrap();
         let file = fs::File::options()
             .write(true)
-            .open(root.path().join(manifest::HUSKY_MANIFEST))
+            .open(root.path().join(manifest::MANIFEST))
             .unwrap();
         file.set_times(fs::FileTimes::new().set_modified(metadata.modified().unwrap()))
             .unwrap();

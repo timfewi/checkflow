@@ -2,10 +2,9 @@
 
 Run commands from the project root. See the [guide](guide.md) for examples.
 
-Checkflow reads the first available configuration from
-`.githooks/checks/config.json`, `.husky/checks/config.json`, `.checkflow/config.json` or `.project-checks.json`
-in that order. A malformed file blocks execution. Migration updates the selected
-file in place. Watch monitors all four paths even in ignored directories.
+Checkflow reads `.githooks/checks/config.json` even when hooks are inactive.
+A malformed file blocks execution. Migration updates the file in place.
+Watch monitors this path even in ignored directories.
 
 | Command | What it does |
 | --- | --- |
@@ -85,7 +84,7 @@ preserve the reported status if they encounter a new reason.
 | Policy or scanner | `warning_policy`, `baseline_findings`, `parser_errors`, `scanner_report` |
 | Limits | `timeout`, `output_limit`, `report_limit` |
 
-## `.checkflow/config.json`
+## `.githooks/checks/config.json`
 
 Use a supported `version` (1–3) and a nonempty `checks` array. The schema
 rejects unknown fields. Upgrade old runners before relying on newer fields.

@@ -39,7 +39,7 @@ function check(packages, directory) {
     lockfileVersion: 1, workspaces: { "": { name: "scan" } }, packages: entries,
   }), { mode: 0o600 });
 
-  console.error("project-check: checking " + expected.size + " resolved npm versions with OSV" +
+  console.error("checkflow: checking " + expected.size + " resolved npm versions with OSV" +
     (refresh ? " (refreshing database)" : ""));
   const result = Bun.spawnSync(args, {
     cwd: directory,
@@ -81,7 +81,7 @@ export const scanner = {
       if (Bun.semver.satisfies(pkg.version, pkg.version)) {
         registry.push(pkg);
       } else {
-        console.error("project-check: review non-registry source separately for " + pkg.name);
+        console.error("checkflow: review non-registry source separately for " + pkg.name);
       }
     }
     if (!registry.length) return [];
@@ -90,7 +90,7 @@ export const scanner = {
       directory = mkdtempSync(join(tmpdir(), "project-check-bun-"));
       return check(registry, directory);
     } catch (error) {
-      console.error("project-check:", error.message);
+      console.error("checkflow:", error.message);
       return [fatal(registry[0].name, "OSV verification failed. Check the scanner and database.")];
     } finally {
       if (directory) rmSync(directory, { recursive: true, force: true });

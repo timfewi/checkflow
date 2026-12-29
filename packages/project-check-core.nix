@@ -53,7 +53,6 @@ pkgs.rustPlatform.buildRustPackage {
   # packages, even if a Cargo install hook discovers their test build output.
   postInstall = ''
     rm -f "$out/bin/project-check-contract-child"
-    ln -s checkflow "$out/bin/project-check"
   '';
   meta = {
     description = "Native, bounded, argv-only project verification and documentation renderer";

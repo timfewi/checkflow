@@ -49,7 +49,6 @@ SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off "$prefix/lib/semgrep/bin
 cat > "$prefix/share/project-check/tools.json" <<'JSON'
 {"version":2,"rules":"share/project-check/rules","scanner":"lib/semgrep/bin/semgrep","docs":"bin/project-docs","ca":null}
 JSON
-ln -s checkflow "$prefix/bin/project-check"
 "$prefix/bin/checkflow" --help >/dev/null
 printf 'Installed Checkflow in %s\nAdd %s/bin to PATH.\n' "$prefix" "$prefix"
 printf 'Keep this installation at its chosen prefix; rerun the installer into a new prefix to move it.\n'

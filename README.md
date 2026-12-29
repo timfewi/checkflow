@@ -1,18 +1,15 @@
 # Checkflow
 
 **One command runs your project's checklist.** Put your test, lint, and format
-commands in `.checkflow/config.json`. Run them the same way locally and in CI.
+commands in `.githooks/checks/config.json`. Run them the same way locally and in CI.
 
-Existing projects can keep using `project-check` and `.project-checks.json`.
-Checkflow looks first for `.githooks/checks/config.json`, then
-`.husky/checks/config.json`, then `.checkflow/config.json`,
-then the legacy file. Keep one configuration per project. An invalid file
-blocks the run. All paths and commands remain relative to the project root.
+Move your manifest to `.githooks/checks/config.json` and use `checkflow`.
+All paths and commands remain relative to the project root.
 To enable this repository’s native pre-commit hook, run `git config core.hooksPath .githooks`.
 
 ## Quick start
 
-From the root of a project with a `.checkflow/config.json`:
+From the root of a project with a `.githooks/checks/config.json`:
 
 ```sh
 checkflow fast --plan   # See what would run and which tools are missing.
@@ -83,7 +80,7 @@ checkflow fast --plan --json
 ```
 
 The `baseline` profile needs no manifest. `fast` and `full` need the project's
-`.checkflow/config.json` and declared tools. For example, this check runs
+`.githooks/checks/config.json` and declared tools. For example, this check runs
 `cargo fmt`:
 
 ```json

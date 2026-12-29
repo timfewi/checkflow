@@ -160,7 +160,7 @@ impl Package {
         let prefix = directory.path().join("package with spaces ü");
         fs::create_dir_all(prefix.join("bin")).unwrap();
         fs::create_dir_all(prefix.join("share/project-check")).unwrap();
-        let binary = prefix.join("bin").join("project-check");
+        let binary = prefix.join("bin").join("checkflow");
         let docs = prefix.join("bin").join("project-docs");
         binaries::install(env!("CARGO_BIN_EXE_checkflow"), &binary);
         binaries::install(env!("CARGO_BIN_EXE_project-docs"), &docs);
@@ -177,7 +177,7 @@ impl Package {
         )
         .unwrap();
         let project = directory.path().join("project with spaces 東京");
-        fs::create_dir(&project).unwrap();
+        fs::create_dir_all(project.join(".githooks/checks")).unwrap();
         fs::write(project.join("fixture.py"), "value = 1\n").unwrap();
         Self {
             directory,
@@ -196,7 +196,7 @@ impl Package {
 
     fn manifest(&self, checks: &[Value]) {
         fs::write(
-            self.project.join(".project-checks.json"),
+            self.project.join(".githooks/checks/config.json"),
             json!({"version":2,"checks":checks,"watch_ignore":["started","count"]}).to_string(),
         )
         .unwrap();
@@ -271,7 +271,7 @@ fn portable_bundle_keeps_working_after_its_entire_prefix_is_relocated() {
     .unwrap();
     let relocated = package.directory.path().join("relocated package 東京");
     fs::rename(prefix, &relocated).unwrap();
-    package.binary = relocated.join("bin").join("project-check");
+    package.binary = relocated.join("bin").join("checkflow");
     package.docs = relocated.join("bin").join("project-docs");
     package.manifest(&[package.check("fixture", &["sleep", "0"])]);
     let (code, report) = package.report(&["fast", "--json"]);
@@ -403,7 +403,7 @@ fn native_schema_migration_previews_then_replaces_without_changing_warning_polic
     let mut original = json!({"version":1,"checks":[check]});
     original["checks"][0]["input_paths"] = json!(["fixture.py"]);
     let bytes = serde_json::to_vec(&original).unwrap();
-    let manifest = package.project.join(".project-checks.json");
+    let manifest = package.project.join(".githooks/checks/config.json");
     fs::write(&manifest, &bytes).unwrap();
     let (code, report) = package.report(&["migrate", "--json"]);
     assert_eq!(code, 1);
@@ -519,7 +519,11 @@ impl Drop for Running {
 #[test]
 fn native_watch_recovers_invalid_manifest_and_batches_changes_during_a_check() {
     let package = Package::new();
-    fs::write(package.project.join(".project-checks.json"), "incomplete").unwrap();
+    fs::write(
+        package.project.join(".githooks/checks/config.json"),
+        "incomplete",
+    )
+    .unwrap();
     let running = Running::start(package.command(&["watch", "--json"]));
     assert_eq!(running.report()["status"], "blocked");
     let count = package.project.join("count");

@@ -24,11 +24,10 @@
         {
           default = projectCheck;
           checkflow = projectCheck;
-          project-check = projectCheck;
           bun-install-policy = pkgs.callPackage ./packages/bun-install-policy.nix { inherit checkLockfiles; };
           check-lockfiles = checkLockfiles;
           supply-chain = pkgs.callPackage ./packages/supply-chain.nix { inherit checkLockfiles; };
-          project-check-core = pkgs.callPackage ./packages/project-check-core.nix { };
+          checkflow-core = pkgs.callPackage ./packages/project-check-core.nix { };
           project-docs = pkgs.callPackage ./packages/project-docs.nix { };
           quality-rules = qualityRules;
           # scripts/runner replaces the placeholder with its Bazel-built renderer.

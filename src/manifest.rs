@@ -10,12 +10,8 @@ use std::path::{Component, Path};
 use std::sync::LazyLock;
 
 pub const SCHEMA_VERSION: u64 = 3;
-pub const MANIFEST: &str = ".checkflow/config.json";
-pub const LEGACY_MANIFEST: &str = ".project-checks.json";
-
-pub const HUSKY_MANIFEST: &str = ".husky/checks/config.json";
-pub const GITHOOKS_MANIFEST: &str = ".githooks/checks/config.json";
-pub const MANIFESTS: [&str; 4] = [GITHOOKS_MANIFEST, HUSKY_MANIFEST, MANIFEST, LEGACY_MANIFEST];
+pub const MANIFEST: &str = ".githooks/checks/config.json";
+pub const MANIFESTS: [&str; 1] = [MANIFEST];
 
 pub fn manifest_name(root: &Path) -> Result<&'static str> {
     for name in MANIFESTS {
@@ -638,48 +634,19 @@ mod tests {
     use tempfile::TempDir;
 
     #[test]
-    fn prefer_nested_manifest_and_never_fall_back_on_invalid_content() {
+    fn native_config_migrates_in_place_without_following_symlinks() {
         let root = TempDir::new().unwrap();
-        let legacy = root.path().join(LEGACY_MANIFEST);
-        fs::write(&legacy, document(1).to_string()).unwrap();
-        assert_eq!(load(root.path()).unwrap().version, 1);
-        fs::create_dir(root.path().join(".checkflow")).unwrap();
         let config = root.path().join(MANIFEST);
-        fs::write(&config, document(2).to_string()).unwrap();
-        assert_eq!(load(root.path()).unwrap().version, 2);
-        fs::write(config, "invalid").unwrap();
-        assert!(load(root.path()).is_err());
-    }
-
-    #[test]
-    fn native_hooks_take_priority_and_fail_closed() {
-        let root = TempDir::new().unwrap();
-        for (name, version) in [(HUSKY_MANIFEST, 1), (GITHOOKS_MANIFEST, 2)] {
-            let path = root.path().join(name);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, document(version).to_string()).unwrap();
-            assert_eq!(load(root.path()).unwrap().version, version);
-        }
-        fs::write(root.path().join(GITHOOKS_MANIFEST), "invalid").unwrap();
-        assert!(load(root.path()).is_err());
-    }
-    #[test]
-    fn husky_config_wins_and_migrates_in_place_without_following_symlinks() {
-        let root = TempDir::new().unwrap();
-        let config = root.path().join(HUSKY_MANIFEST);
         fs::create_dir_all(config.parent().unwrap()).unwrap();
-        let standalone = root.path().join(MANIFEST);
-        fs::create_dir(standalone.parent().unwrap()).unwrap();
-        fs::write(&standalone, "invalid").unwrap();
         let mut old = document(1);
         old["checks"][0]["input_paths"] = json!(["src/"]);
         fs::write(&config, old.to_string()).unwrap();
         assert_eq!(migrate(root.path(), true).unwrap()["status"], "migrated");
         assert_eq!(load(root.path()).unwrap().version, SCHEMA_VERSION);
-        assert_eq!(fs::read_to_string(&standalone).unwrap(), "invalid");
+
         let outside = TempDir::new().unwrap();
         fs::remove_file(config).unwrap();
-        let directory = root.path().join(".husky/checks");
+        let directory = root.path().join(".githooks/checks");
         fs::remove_dir(&directory).unwrap();
         std::os::unix::fs::symlink(outside.path(), directory).unwrap();
         assert!(manifest_name(root.path()).is_err());
@@ -761,7 +728,7 @@ mod tests {
         invalid(
             root.path(),
             &declared,
-            ".checkflow/config.json: unknown field 'surprise'",
+            ".githooks/checks/config.json: unknown field 'surprise'",
         );
         declared.as_object_mut().unwrap().remove("surprise");
         declared["version"] = json!(1);
@@ -845,7 +812,7 @@ mod tests {
             &declared,
             "field 'environment' requires manifest version 3",
         );
-        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
+        fs::create_dir_all(root.path().join(".githooks/checks")).unwrap();
         let path = root.path().join(MANIFEST);
         fs::write(&path, serde_json::to_string_pretty(&declared).unwrap()).unwrap();
         let preview = migrate(root.path(), false).unwrap();
@@ -1094,7 +1061,7 @@ mod tests {
     #[test]
     fn load_rejects_duplicate_keys_size_and_excessive_nesting() {
         let root = TempDir::new().unwrap();
-        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
+        fs::create_dir_all(root.path().join(".githooks/checks")).unwrap();
         let path = root.path().join(MANIFEST);
         fs::write(&path, r#"{"version":1,"version":2,"checks":[]}"#).unwrap();
         assert!(
@@ -1129,7 +1096,7 @@ mod tests {
     #[test]
     fn migration_preview_write_and_current_preserve_layout_and_strictness() {
         let root = TempDir::new().unwrap();
-        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
+        fs::create_dir_all(root.path().join(".githooks/checks")).unwrap();
         let path = root.path().join(MANIFEST);
         let plain = serde_json::to_string(&document(1)).unwrap();
         fs::write(&path, &plain).unwrap();
@@ -1182,7 +1149,7 @@ mod tests {
     #[test]
     fn migration_refuses_intervening_bytes() {
         let root = TempDir::new().unwrap();
-        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
+        fs::create_dir_all(root.path().join(".githooks/checks")).unwrap();
         let path = root.path().join(MANIFEST);
         fs::write(&path, "concurrent edit").unwrap();
         let error = write_migration(&path, "original", "replacement").unwrap_err();
@@ -1197,7 +1164,7 @@ mod tests {
         let outside = TempDir::new().unwrap();
         let protected = outside.path().join("protected.txt");
         fs::write(&protected, "untouched fixture").unwrap();
-        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
+        fs::create_dir_all(root.path().join(".githooks/checks")).unwrap();
         let path = root.path().join(MANIFEST);
         let fixed = path.with_file_name(".config.json.migrate");
         symlink(&protected, &fixed).unwrap();

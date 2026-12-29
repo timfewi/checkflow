@@ -155,7 +155,7 @@ impl Package {
         fs::create_dir_all(prefix.join("bin")).unwrap();
         fs::create_dir_all(prefix.join("share/project-check")).unwrap();
         for (name, source) in [
-            ("project-check", env!("CARGO_BIN_EXE_checkflow")),
+            ("checkflow", env!("CARGO_BIN_EXE_checkflow")),
             ("project-docs", env!("CARGO_BIN_EXE_project-docs")),
         ] {
             binaries::install(source, &prefix.join("bin").join(name));
@@ -174,15 +174,15 @@ impl Package {
         fs::create_dir(&rules).unwrap();
         fs::write(prefix.join("share/project-check/tools.json"),json!({"version":1,"scanner":scanner,"rules":rules,"docs":prefix.join("bin/project-docs"),"ca":root.path().join("synthetic-ca")}).to_string()).unwrap();
         let project = root.path().join("project with spaces");
-        fs::create_dir(&project).unwrap();
+        fs::create_dir_all(project.join(".githooks/checks")).unwrap();
         Self {
-            binary: prefix.join("bin/project-check"),
+            binary: prefix.join("bin/checkflow"),
             root,
             project,
         }
     }
     fn manifest(&self, code: &str) {
-        fs::write(self.project.join(".project-checks.json"),json!({"version":2,"checks":[{"name":"fixture","argv":[program("sh"),"-c",code],"requires":[program("sh")],"profiles":["fast","full"],"timeout_seconds":5}],"watch_ignore":["started","child.pid","count"]}).to_string()).unwrap();
+        fs::write(self.project.join(".githooks/checks/config.json"),json!({"version":2,"checks":[{"name":"fixture","argv":[program("sh"),"-c",code],"requires":[program("sh")],"profiles":["fast","full"],"timeout_seconds":5}],"watch_ignore":["started","child.pid","count"]}).to_string()).unwrap();
     }
     fn command(&self, args: &[&str]) -> Command {
         let mut command = Command::new(&self.binary);
@@ -281,7 +281,7 @@ fn all_status_pairs_preserve_verdict_and_exit_in_both_json_modes() {
                 "requires":[program("sh")],"profiles":[profile],"timeout_seconds":5
             }]});
             fs::write(
-                package.project.join(".project-checks.json"),
+                package.project.join(".githooks/checks/config.json"),
                 manifest.to_string(),
             )
             .unwrap();
@@ -307,7 +307,7 @@ fn all_status_pairs_preserve_verdict_and_exit_in_both_json_modes() {
 fn malformed_manifest_reports_json_without_running_a_child() {
     let package = Package::new();
     package.manifest("touch should-not-exist");
-    let path = package.project.join(".project-checks.json");
+    let path = package.project.join(".githooks/checks/config.json");
     let mut manifest: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     manifest["checks"][0]["cwd"] = json!("bad\0cwd");
     fs::write(&path, manifest.to_string()).unwrap();
@@ -380,7 +380,7 @@ fn dangling_docs_manifest_fails_the_automatic_documentation_check() {
 fn expected_warning_line_endings_match_the_emitted_line() {
     let package = Package::new();
     package.manifest("printf 'warning: fixture\\r\\n'");
-    let path = package.project.join(".project-checks.json");
+    let path = package.project.join(".githooks/checks/config.json");
     let mut manifest: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     manifest["checks"][0]["expected_warnings"] =
         json!([{"message":"warning: fixture\r\n","reason":"intentional","max_count":1}]);
@@ -546,7 +546,11 @@ fn interrupting_automatic_docs_cleans_up_its_separate_evaluation_group() {
 #[test]
 fn watch_starts_blocked_recovers_and_batches_edits_during_a_run() {
     let package = Package::new();
-    fs::write(package.project.join(".project-checks.json"), "incomplete").unwrap();
+    fs::write(
+        package.project.join(".githooks/checks/config.json"),
+        "incomplete",
+    )
+    .unwrap();
     let mut running_cli = Running::spawn(package.command(&["watch", "--json"]));
     assert_eq!(running_cli.report()["status"], "blocked");
     package.manifest("printf x >> count; printf started > started; sleep 0.3");
@@ -567,7 +571,7 @@ fn watch_starts_blocked_recovers_and_batches_edits_during_a_run() {
         "xx"
     );
     fs::write(
-        package.project.join(".project-checks.json"),
+        package.project.join(".githooks/checks/config.json"),
         "temporarily invalid",
     )
     .unwrap();
@@ -589,7 +593,7 @@ fn changing_watch_ignore_runs_once_and_applies_the_new_filter() {
     fs::write(&generated, "before").unwrap();
     let mut running_cli = Running::spawn(package.command(&["watch", "--json"]));
     assert_eq!(running_cli.report()["status"], "passed");
-    let path = package.project.join(".project-checks.json");
+    let path = package.project.join(".githooks/checks/config.json");
     let mut manifest: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     manifest["watch_ignore"] = json!(["generated"]);
     fs::write(path, manifest.to_string()).unwrap();
@@ -611,7 +615,7 @@ fn changing_watch_ignore_runs_once_and_applies_the_new_filter() {
 fn timeout_warning_evidence_is_retained_and_later_checks_still_run() {
     let package = Package::new();
     package.manifest("printf 'warning: fixture\\n'; exec 1>&- 2>&-; sleep 30");
-    let path = package.project.join(".project-checks.json");
+    let path = package.project.join(".githooks/checks/config.json");
     let mut document: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     document["checks"][0]["timeout_seconds"] = json!(0.1);
     document["checks"][0]["expected_warnings"] =
@@ -758,7 +762,7 @@ fn summary_preserves_verdicts_and_distinguishes_excerpts_from_capture_failures()
         check("blocked", "exit 127"), warned, skipped
     ]});
     fs::write(
-        package.project.join(".project-checks.json"),
+        package.project.join(".githooks/checks/config.json"),
         manifest.to_string(),
     )
     .unwrap();
@@ -803,7 +807,11 @@ fn summary_preserves_verdicts_and_distinguishes_excerpts_from_capture_failures()
 #[test]
 fn watch_summary_flushes_blockers_and_recovers_without_success_logs() {
     let package = Package::new();
-    fs::write(package.project.join(".project-checks.json"), "invalid").unwrap();
+    fs::write(
+        package.project.join(".githooks/checks/config.json"),
+        "invalid",
+    )
+    .unwrap();
     let mut running = Running::spawn(package.command(&["watch", "--summary"]));
     let blocked = running.report();
     assert_eq!(blocked["mode"], "summary");

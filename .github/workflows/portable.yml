@@ -76,11 +76,10 @@ jobs:
           python scripts/check-semgrep-tests.py "$RUNNER_TEMP/scanner-report.json" .semgrep/portable "$RUNNER_TEMP/foreign/project/lib"
           mkdir -p "$RUNNER_TEMP/clean project"
           cd "$RUNNER_TEMP/clean project"
-          mkdir .checkflow
+          mkdir -p .githooks/checks
           printf 'value = 1\n' > clean.py
-          printf '{"version":2,"checks":[{"name":"native","argv":["project-docs","--help"],"requires":["project-docs"],"timeout_seconds":30,"profiles":["fast"]}]}\n' > .checkflow/config.json
+          printf '{"version":2,"checks":[{"name":"native","argv":["project-docs","--help"],"requires":["project-docs"],"timeout_seconds":30,"profiles":["fast"]}]}\n' > .githooks/checks/config.json
           checkflow fast --plan --json
-          project-check fast --plan
           checkflow fast --json
           project-docs --help
       - name: Archive native binaries, assets and installers
