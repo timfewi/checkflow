@@ -155,7 +155,7 @@ impl Package {
         fs::create_dir_all(prefix.join("bin")).unwrap();
         fs::create_dir_all(prefix.join("share/project-check")).unwrap();
         for (name, source) in [
-            ("project-check", env!("CARGO_BIN_EXE_project-check")),
+            ("project-check", env!("CARGO_BIN_EXE_checkflow")),
             ("project-docs", env!("CARGO_BIN_EXE_project-docs")),
         ] {
             binaries::install(source, &prefix.join("bin").join(name));

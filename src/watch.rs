@@ -1,4 +1,4 @@
-use crate::manifest::{self, MANIFEST, Manifest};
+use crate::manifest::{self, MANIFESTS, Manifest};
 use crate::process::Signals;
 use crate::report::Output;
 use crate::runner::{self, Tools};
@@ -69,9 +69,9 @@ fn snapshot_filtered(
         patterns.iter().any(|pattern| pattern.is_match(&path))
     };
     let mut result = BTreeMap::new();
-    let mut directories = vec![(root.to_path_buf(), 0_usize)];
+    let mut directories = vec![(root.to_path_buf(), 0_usize, false)];
     let mut seen = 0;
-    while let Some((directory, depth)) = directories.pop() {
+    while let Some((directory, depth, config_only)) = directories.pop() {
         signals.check()?;
         if depth > 256 {
             return Err(Error::new("watch directory depth exceeds 256"));
@@ -95,10 +95,21 @@ fn snapshot_filtered(
                 Err(error) => return Err(error.into()),
             };
             if metadata.is_dir() {
-                if !IGNORED.iter().any(|name| entry.file_name() == *name) && !ignored(relative) {
-                    directories.push((path, depth + 1));
+                if MANIFESTS
+                    .iter()
+                    .any(|name| Path::new(name).starts_with(relative))
+                {
+                    let config_only = config_only || ignored(relative);
+                    directories.push((path, depth + 1, config_only));
+                } else if !config_only
+                    && !IGNORED.iter().any(|name| entry.file_name() == *name)
+                    && !ignored(relative)
+                {
+                    directories.push((path, depth + 1, false));
                 }
-            } else if (relative == Path::new(MANIFEST) || !ignored(relative)) && metadata.is_file()
+            } else if (MANIFESTS.iter().any(|name| relative == Path::new(name))
+                || (!config_only && !ignored(relative)))
+                && metadata.is_file()
             {
                 result.insert(
                     relative.to_path_buf(),
@@ -124,10 +135,11 @@ fn rebase_snapshot(
     signals: &Signals,
 ) -> Result<()> {
     let mut snapshot = snapshot_filtered(root, filters, signals)?;
-    let manifest = Path::new(MANIFEST);
-    snapshot.remove(manifest);
-    if let Some((path, stamp)) = previous.remove_entry(manifest) {
-        snapshot.insert(path, stamp);
+    for manifest in MANIFESTS.map(Path::new) {
+        snapshot.remove(manifest);
+        if let Some((path, stamp)) = previous.remove_entry(manifest) {
+            snapshot.insert(path, stamp);
+        }
     }
     *previous = snapshot;
     Ok(())
@@ -202,7 +214,8 @@ mod tests {
     #[test]
     fn ignores_generated_files_but_not_manifest_and_tracks_restored_mtime_edits() {
         let root = tempfile::tempdir().unwrap();
-        fs::write(root.path().join(MANIFEST), "initial").unwrap();
+        fs::create_dir_all(root.path().join(".husky/checks")).unwrap();
+        fs::write(root.path().join(manifest::HUSKY_MANIFEST), "initial").unwrap();
         fs::create_dir(root.path().join("target")).unwrap();
         fs::write(root.path().join("target/generated"), "a").unwrap();
         let before = snapshot(root.path(), &["*".into()], &Signals::none()).unwrap();
@@ -211,12 +224,12 @@ mod tests {
             before,
             snapshot(root.path(), &["*".into()], &Signals::none()).unwrap()
         );
-        let metadata = fs::metadata(root.path().join(MANIFEST)).unwrap();
+        let metadata = fs::metadata(root.path().join(manifest::HUSKY_MANIFEST)).unwrap();
         std::thread::sleep(Duration::from_millis(2));
-        fs::write(root.path().join(MANIFEST), "changed").unwrap();
+        fs::write(root.path().join(manifest::HUSKY_MANIFEST), "changed").unwrap();
         let file = fs::File::options()
             .write(true)
-            .open(root.path().join(MANIFEST))
+            .open(root.path().join(manifest::HUSKY_MANIFEST))
             .unwrap();
         file.set_times(fs::FileTimes::new().set_modified(metadata.modified().unwrap()))
             .unwrap();

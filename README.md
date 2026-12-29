@@ -1,20 +1,26 @@
-# project-check
+# Checkflow
 
 **One command runs your project's checklist.** Put your test, lint, and format
-commands in `.project-checks.json`. Run them the same way locally and in CI.
+commands in `.checkflow/config.json`. Run them the same way locally and in CI.
+
+Existing projects can keep using `project-check` and `.project-checks.json`.
+Checkflow looks for `.husky/checks/config.json`, then `.checkflow/config.json`,
+then the legacy file. Keep one configuration per project. An invalid file
+blocks the run. All paths and commands remain relative to the project root.
+Husky is optional.
 
 ## Quick start
 
-From the root of a project with a `.project-checks.json`:
+From the root of a project with a `.checkflow/config.json`:
 
 ```sh
-project-check fast --plan   # See what would run and which tools are missing.
-project-check fast          # Run the checks and see what passed or failed.
-project-check fast --summary # Give an agent compact JSON with failure excerpts.
+checkflow fast --plan   # See what would run and which tools are missing.
+checkflow fast          # Run the checks and see what passed or failed.
+checkflow fast --summary # Give an agent compact JSON with failure excerpts.
 ```
 
 Already have Nix with flakes enabled, but not the runner? Use
-`nix run github:timfewi/project-check -- fast --plan`.
+`nix run github:timfewi/checkflow -- fast --plan`.
 
 - [Guide](./docs/guide.md) — set up your first check and use it in CI.
 - [Before installation](./docs/guide.md#check-lockfiles-before-installing) — check locked versions against a local OSV database.
@@ -46,8 +52,8 @@ on its supported Linux hosts. WSL2 follows the Linux path.
 From an extracted archive, choose a **new absolute installation directory**:
 
 ```sh
-bash install.sh --prefix "$HOME/.local/share/project-check/0.1.0" --python python3
-export PATH="$HOME/.local/share/project-check/0.1.0/bin:$PATH"
+bash install.sh --prefix "$HOME/.local/share/checkflow/0.1.0" --python python3
+export PATH="$HOME/.local/share/checkflow/0.1.0/bin:$PATH"
 ```
 
 These PATH changes affect the current terminal. Persist the same `bin` directory
@@ -70,13 +76,13 @@ metadata fixes the scanner and rules paths without runtime environment overrides
 Confirm the installation from a project directory:
 
 ```sh
-project-check --help
-project-check baseline --json
-project-check fast --plan --json
+checkflow --help
+checkflow baseline --json
+checkflow fast --plan --json
 ```
 
 The `baseline` profile needs no manifest. `fast` and `full` need the project's
-`.project-checks.json` and declared tools. For example, this check runs
+`.checkflow/config.json` and declared tools. For example, this check runs
 `cargo fmt`:
 
 ```json
@@ -102,7 +108,7 @@ For development without Nix, use Rust 1.98+ and Git:
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --features test-support -- -D warnings
 cargo test --locked --features test-support
-cargo build --release --locked --bin project-check --bin project-docs
+cargo build --release --locked --bin checkflow --bin project-docs
 ```
 
 With Nix, `just rust` and `just fast` build and test through Bazel, which reuses

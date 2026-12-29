@@ -8,12 +8,13 @@ let
     docs = "${core}/bin/project-docs";
   };
 in
-pkgs.runCommand "project-check-0.1.0"
+pkgs.runCommand "checkflow-0.1.0"
   {
-    meta.mainProgram = "project-check";
+    meta.mainProgram = "checkflow";
   }
   ''
     mkdir -p "$out/bin" "$out/share/project-check"
-    cp ${core}/bin/project-check ${core}/bin/project-docs "$out/bin/"
+    cp ${core}/bin/checkflow ${core}/bin/project-docs "$out/bin/"
+    ln -s checkflow "$out/bin/project-check"
     ln -s ${tooling} "$out/share/project-check/tools.json"
   ''

@@ -30,8 +30,8 @@ if [[ ! "$python_version" =~ ^Python[[:space:]]+([0-9]+)\.([0-9]+) ]] \
   echo "Python 3.10+ with venv is required for Semgrep." >&2
   exit 1
 fi
-[[ -x "$bundle/bin/project-check" && -x "$bundle/bin/project-docs" ]] || {
-  echo "Run this installer from an extracted native project-check bundle." >&2; exit 1;
+[[ -x "$bundle/bin/checkflow" && -x "$bundle/bin/project-docs" ]] || {
+  echo "Run this installer from an extracted native Checkflow bundle." >&2; exit 1;
 }
 mkdir -p -- "$(dirname -- "$prefix")"
 mkdir -- "$prefix"
@@ -39,7 +39,7 @@ mkdir -- "$prefix"
 mkdir -p -- "$prefix/bin" "$prefix/share/project-check" "$prefix/lib"
 # Install fail-closed metadata before any runnable binary can be discovered.
 cp -- "$bundle/share/project-check/tools.json" "$prefix/share/project-check/tools.json"
-cp -- "$bundle/bin/project-check" "$bundle/bin/project-docs" "$prefix/bin/"
+cp -- "$bundle/bin/checkflow" "$bundle/bin/project-docs" "$prefix/bin/"
 cp -R -- "$bundle/share/project-check/rules" "$prefix/share/project-check/"
 cp -- "$bundle/LICENSE" "$prefix/LICENSE"
 "$python" -m venv "$prefix/lib/semgrep"
@@ -49,6 +49,7 @@ SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off "$prefix/lib/semgrep/bin
 cat > "$prefix/share/project-check/tools.json" <<'JSON'
 {"version":2,"rules":"share/project-check/rules","scanner":"lib/semgrep/bin/semgrep","docs":"bin/project-docs","ca":null}
 JSON
-"$prefix/bin/project-check" --help >/dev/null
-printf 'Installed project-check in %s\nAdd %s/bin to PATH.\n' "$prefix" "$prefix"
+ln -s checkflow "$prefix/bin/project-check"
+"$prefix/bin/checkflow" --help >/dev/null
+printf 'Installed Checkflow in %s\nAdd %s/bin to PATH.\n' "$prefix" "$prefix"
 printf 'Keep this installation at its chosen prefix; rerun the installer into a new prefix to move it.\n'

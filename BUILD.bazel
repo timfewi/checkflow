@@ -15,7 +15,7 @@ CONTRACT_INPUTS = {
     "git_contracts": ["scripts/check"],
     "native_contracts": [],
     "process_cli_contracts": [],
-    "runner_contracts": [".project-checks.json"],
+    "runner_contracts": [".checkflow/config.json"],
 }
 
 rust_library(
@@ -35,7 +35,7 @@ rust_library(
 )
 
 rust_binary(
-    name = "project-check",
+    name = "checkflow",
     srcs = ["src/main.rs"],
     crate_name = "project_check_cli",
     edition = EDITION,
@@ -79,7 +79,7 @@ rust_test(
     crate_features = ["test-support"],
     crate_root = "tests/" + suite + ".rs",
     data = [
-        ":project-check",
+        ":checkflow",
         ":project-check-contract-child",
         ":project-docs",
     ],

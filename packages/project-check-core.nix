@@ -10,7 +10,7 @@ pkgs.rustPlatform.buildRustPackage {
       ../Cargo.lock
       ../src
       ../tests
-      ../.project-checks.json
+      ../.checkflow/config.json
       ../scripts/check
       ../scripts/check-semgrep-tests.py
       ../.semgrep/portable
@@ -20,7 +20,7 @@ pkgs.rustPlatform.buildRustPackage {
   cargoLock.lockFile = ../Cargo.lock;
   cargoBuildFlags = [
     "--bin"
-    "project-check"
+    "checkflow"
     "--bin"
     "project-docs"
   ];
@@ -53,6 +53,7 @@ pkgs.rustPlatform.buildRustPackage {
   # packages, even if a Cargo install hook discovers their test build output.
   postInstall = ''
     rm -f "$out/bin/project-check-contract-child"
+    ln -s checkflow "$out/bin/project-check"
   '';
   meta = {
     description = "Native, bounded, argv-only project verification and documentation renderer";
@@ -61,6 +62,6 @@ pkgs.rustPlatform.buildRustPackage {
       "x86_64-linux"
       "aarch64-linux"
     ];
-    mainProgram = "project-check";
+    mainProgram = "checkflow";
   };
 }

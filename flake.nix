@@ -1,5 +1,5 @@
 {
-  description = "Portable, argv-only project verification runner (project-check)";
+  description = "Portable, argv-only project verification runner (Checkflow)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
@@ -23,6 +23,7 @@
         in
         {
           default = projectCheck;
+          checkflow = projectCheck;
           project-check = projectCheck;
           bun-install-policy = pkgs.callPackage ./packages/bun-install-policy.nix { inherit checkLockfiles; };
           check-lockfiles = checkLockfiles;

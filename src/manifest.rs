@@ -10,7 +10,42 @@ use std::path::{Component, Path};
 use std::sync::LazyLock;
 
 pub const SCHEMA_VERSION: u64 = 3;
-pub const MANIFEST: &str = ".project-checks.json";
+pub const MANIFEST: &str = ".checkflow/config.json";
+pub const LEGACY_MANIFEST: &str = ".project-checks.json";
+
+pub const HUSKY_MANIFEST: &str = ".husky/checks/config.json";
+pub const MANIFESTS: [&str; 3] = [HUSKY_MANIFEST, MANIFEST, LEGACY_MANIFEST];
+
+pub fn manifest_name(root: &Path) -> Result<&'static str> {
+    for name in MANIFESTS {
+        let path = Path::new(name);
+        let mut current = root.to_path_buf();
+        for part in path.components() {
+            current.push(part);
+            let meta = match fs::symlink_metadata(&current) {
+                Ok(meta) => meta,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+                Err(error) => return Err(error.into()),
+            };
+            if current == root.join(path) {
+                if !meta.is_file() {
+                    return Err(Error::new(format!(
+                        "{name} requires a regular, non-symlink file"
+                    )));
+                }
+                return Ok(name);
+            }
+            if !meta.is_dir() {
+                return Err(Error::new(format!(
+                    "{} must be a real directory",
+                    current.display()
+                )));
+            }
+        }
+    }
+    Ok(MANIFEST)
+}
+
 const MAX_CHECKS: usize = 128;
 const MAX_ARGV: usize = 4096;
 
@@ -103,24 +138,24 @@ pub enum WarningPolicy {
 fn runner_location() -> String {
     std::env::current_exe()
         .map(|path| path.display().to_string())
-        .unwrap_or_else(|_| "project-check".into())
+        .unwrap_or_else(|_| "checkflow".into())
 }
 
-fn version(document: &Value) -> Result<u64> {
+fn version(document: &Value, name: &str) -> Result<u64> {
     let value = document
         .as_object()
         .and_then(|object| object.get("version"));
     if let Some(number) = value.and_then(Value::as_i64)
         && number < 1
     {
-        return Err(Error::new(format!("{MANIFEST} version must be at least 1")));
+        return Err(Error::new(format!("{name} version must be at least 1")));
     }
     let version = value
         .and_then(Value::as_u64)
-        .ok_or_else(|| Error::new(format!("{MANIFEST} requires an integer version")))?;
+        .ok_or_else(|| Error::new(format!("{name} requires an integer version")))?;
     if version > SCHEMA_VERSION {
         return Err(Error::new(format!(
-            "{MANIFEST} declares version {version}, but this project-check supports versions 1 to {SCHEMA_VERSION} ({}). Update the project-check runner; the manifest is newer.",
+            "{name} declares version {version}, but this Checkflow release supports versions 1 to {SCHEMA_VERSION} ({}). Update the checkflow runner; the manifest is newer.",
             runner_location()
         )));
     }
@@ -138,13 +173,13 @@ fn schema_fields(
     for field in fields {
         let Some((_, introduced)) = known.iter().find(|(name, _)| *name == field) else {
             return Err(Error::new(format!(
-                "{label}: unknown field '{field}'; this runner supports manifest versions 1 to {SCHEMA_VERSION} ({}). A newer project-check may define it.",
+                "{label}: unknown field '{field}'; this runner supports manifest versions 1 to {SCHEMA_VERSION} ({}). A newer Checkflow may define it.",
                 runner_location()
             )));
         };
         if *introduced > version {
             return Err(Error::new(format!(
-                "{label}: field '{field}' requires manifest version {introduced}, but {MANIFEST} declares version {version}. Run `project-check migrate --write` to upgrade it."
+                "{label}: field '{field}' requires manifest version {introduced}, but the manifest declares version {version}. Run `checkflow migrate --write` to upgrade it."
             )));
         }
     }
@@ -274,24 +309,25 @@ fn expected_warnings(value: Option<&Value>, name: &str) -> Result<Vec<ExpectedWa
         .collect()
 }
 
-fn read_manifest(root: &Path) -> Result<(String, Value)> {
-    let text = read_limited(&root.join(MANIFEST), MAX_MANIFEST_BYTES)
-        .map_err(|error| Error::new(format!("cannot read {MANIFEST}: {error}")))?;
-    let document = parse_json(&text)
-        .map_err(|error| Error::new(format!("cannot read {MANIFEST}: {error}")))?;
-    version(&document)?;
+fn read_manifest(root: &Path, name: &str) -> Result<(String, Value)> {
+    let text = read_limited(&root.join(name), MAX_MANIFEST_BYTES)
+        .map_err(|error| Error::new(format!("cannot read {name}: {error}")))?;
+    let document =
+        parse_json(&text).map_err(|error| Error::new(format!("cannot read {name}: {error}")))?;
+    version(&document, name)?;
     Ok((text, document))
 }
 
 pub fn load(root: &Path) -> Result<Manifest> {
-    let (_, document) = read_manifest(root)?;
+    let (_, document) = read_manifest(root, manifest_name(root)?)?;
     validate(root, &document)
 }
 
 pub fn validate(root: &Path, document: &Value) -> Result<Manifest> {
-    let version = version(document)?;
+    let name = manifest_name(root)?;
+    let version = version(document, name)?;
     let document = document.as_object().expect("version requires an object");
-    schema_fields(document, DOCUMENT_FIELDS, version, MANIFEST)?;
+    schema_fields(document, DOCUMENT_FIELDS, version, name)?;
     let default_policy = match document.get("warnings") {
         Some(value) => warning_policy(value, "warnings")?,
         None if version == 1 => WarningPolicy::Fail,
@@ -536,7 +572,8 @@ fn regular_manifest(path: &Path) -> Result<()> {
     let metadata = fs::symlink_metadata(path)?;
     if !metadata.is_file() {
         return Err(Error::new(format!(
-            "{MANIFEST} migration requires a regular, non-symlink file"
+            "{} migration requires a regular, non-symlink file",
+            path.display()
         )));
     }
     Ok(())
@@ -547,7 +584,8 @@ fn write_migration(path: &Path, original: &str, rewritten: &str) -> Result<()> {
     let current = read_limited(path, MAX_MANIFEST_BYTES)?;
     if current.as_bytes() != original.as_bytes() {
         return Err(Error::new(format!(
-            "{MANIFEST} changed during migration; refusing to overwrite it"
+            "{} changed during migration; refusing to overwrite it",
+            path.display()
         )));
     }
     // The comparison detects intervening edits; the checkout must remain stable during replacement.
@@ -556,10 +594,11 @@ fn write_migration(path: &Path, original: &str, rewritten: &str) -> Result<()> {
 }
 
 pub fn migrate(root: &Path, write: bool) -> Result<Value> {
-    let path = root.join(MANIFEST);
+    let name = manifest_name(root)?;
+    let path = root.join(name);
     regular_manifest(&path)?;
-    let (text, document) = read_manifest(root)?;
-    let original = version(&document)?;
+    let (text, document) = read_manifest(root, name)?;
+    let original = version(&document, name)?;
     let mut upgraded = document.clone();
     let fields = upgraded
         .as_object_mut()
@@ -596,6 +635,42 @@ pub fn migrate(root: &Path, write: bool) -> Result<Value> {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn prefer_nested_manifest_and_never_fall_back_on_invalid_content() {
+        let root = TempDir::new().unwrap();
+        let legacy = root.path().join(LEGACY_MANIFEST);
+        fs::write(&legacy, document(1).to_string()).unwrap();
+        assert_eq!(load(root.path()).unwrap().version, 1);
+        fs::create_dir(root.path().join(".checkflow")).unwrap();
+        let config = root.path().join(MANIFEST);
+        fs::write(&config, document(2).to_string()).unwrap();
+        assert_eq!(load(root.path()).unwrap().version, 2);
+        fs::write(config, "invalid").unwrap();
+        assert!(load(root.path()).is_err());
+    }
+
+    #[test]
+    fn husky_config_wins_and_migrates_in_place_without_following_symlinks() {
+        let root = TempDir::new().unwrap();
+        let config = root.path().join(HUSKY_MANIFEST);
+        fs::create_dir_all(config.parent().unwrap()).unwrap();
+        let standalone = root.path().join(MANIFEST);
+        fs::create_dir(standalone.parent().unwrap()).unwrap();
+        fs::write(&standalone, "invalid").unwrap();
+        let mut old = document(1);
+        old["checks"][0]["input_paths"] = json!(["src/"]);
+        fs::write(&config, old.to_string()).unwrap();
+        assert_eq!(migrate(root.path(), true).unwrap()["status"], "migrated");
+        assert_eq!(load(root.path()).unwrap().version, SCHEMA_VERSION);
+        assert_eq!(fs::read_to_string(&standalone).unwrap(), "invalid");
+        let outside = TempDir::new().unwrap();
+        fs::remove_file(config).unwrap();
+        let directory = root.path().join(".husky/checks");
+        fs::remove_dir(&directory).unwrap();
+        std::os::unix::fs::symlink(outside.path(), directory).unwrap();
+        assert!(manifest_name(root.path()).is_err());
+    }
 
     fn check() -> Value {
         json!({
@@ -652,7 +727,7 @@ mod tests {
             declared["version"] = version;
             invalid(root.path(), &declared, "version must be at least 1");
         }
-        invalid(root.path(), &document(4), "Update the project-check runner");
+        invalid(root.path(), &document(4), "Update the checkflow runner");
         invalid(root.path(), &json!([]), "integer version");
         let mut declared = document(1);
         declared["checks"][0]["input_paths"] = json!(["src/"]);
@@ -673,7 +748,7 @@ mod tests {
         invalid(
             root.path(),
             &declared,
-            ".project-checks.json: unknown field 'surprise'",
+            ".checkflow/config.json: unknown field 'surprise'",
         );
         declared.as_object_mut().unwrap().remove("surprise");
         declared["version"] = json!(1);
@@ -757,6 +832,7 @@ mod tests {
             &declared,
             "field 'environment' requires manifest version 3",
         );
+        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
         let path = root.path().join(MANIFEST);
         fs::write(&path, serde_json::to_string_pretty(&declared).unwrap()).unwrap();
         let preview = migrate(root.path(), false).unwrap();
@@ -1005,6 +1081,7 @@ mod tests {
     #[test]
     fn load_rejects_duplicate_keys_size_and_excessive_nesting() {
         let root = TempDir::new().unwrap();
+        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
         let path = root.path().join(MANIFEST);
         fs::write(&path, r#"{"version":1,"version":2,"checks":[]}"#).unwrap();
         assert!(
@@ -1039,6 +1116,7 @@ mod tests {
     #[test]
     fn migration_preview_write_and_current_preserve_layout_and_strictness() {
         let root = TempDir::new().unwrap();
+        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
         let path = root.path().join(MANIFEST);
         let plain = serde_json::to_string(&document(1)).unwrap();
         fs::write(&path, &plain).unwrap();
@@ -1091,6 +1169,7 @@ mod tests {
     #[test]
     fn migration_refuses_intervening_bytes() {
         let root = TempDir::new().unwrap();
+        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
         let path = root.path().join(MANIFEST);
         fs::write(&path, "concurrent edit").unwrap();
         let error = write_migration(&path, "original", "replacement").unwrap_err();
@@ -1105,9 +1184,10 @@ mod tests {
         let outside = TempDir::new().unwrap();
         let protected = outside.path().join("protected.txt");
         fs::write(&protected, "untouched fixture").unwrap();
-        let fixed = root.path().join(format!(".{MANIFEST}.migrate"));
-        symlink(&protected, &fixed).unwrap();
+        fs::create_dir_all(root.path().join(".checkflow")).unwrap();
         let path = root.path().join(MANIFEST);
+        let fixed = path.with_file_name(".config.json.migrate");
+        symlink(&protected, &fixed).unwrap();
         let mut old = document(1);
         old["checks"][0]["input_paths"] = json!(["src/"]);
         fs::write(&path, serde_json::to_string(&old).unwrap()).unwrap();

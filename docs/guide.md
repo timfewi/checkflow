@@ -2,9 +2,11 @@
 
 ## Add a check to your project
 
-Get `project-check` on your `PATH`, or pass the same arguments through
-`nix run github:timfewi/project-check --`. From your project root, create
-`.project-checks.json`. For example, in a Python project with `unittest` tests
+Get `checkflow` on your `PATH`, or pass the same arguments through
+`nix run github:timfewi/checkflow --`. From your project root, create
+`.husky/checks/config.json` if you keep checks with Git hooks, or
+`.checkflow/config.json` for a standalone setup. Both layouts work without
+installing or activating hooks. For example, in a Python project with `unittest` tests
 in `tests/`:
 
 ```json
@@ -21,18 +23,18 @@ in `tests/`:
 ```
 
 ```sh
-project-check fast --plan        # Is everything needed for the run available?
-project-check fast               # Run the baseline and the unit tests.
-project-check full --json        # Run the full profile in CI with a JSON report.
-project-check watch              # Re-run fast as you edit; stop with Ctrl+C.
+checkflow fast --plan        # Is everything needed for the run available?
+checkflow fast               # Run the baseline and the unit tests.
+checkflow full --json        # Run the full profile in CI with a JSON report.
+checkflow watch              # Re-run fast as you edit; stop with Ctrl+C.
 ```
 
 Put slow checks in `full` only. Put checks you want in both runs in both
 profiles. If a run is `blocked`, read the diagnostic and make the required tools
 available. If it `failed`, inspect the failing check's output.
 
-**Using Nix?** Pin `github:timfewi/project-check` as a flake input and add
-`project-check.packages.${system}.project-check` to your devShell's packages.
+**Using Nix?** Pin `github:timfewi/checkflow` as a flake input and add
+`checkflow.packages.${system}.checkflow` to your devShell's packages.
 Keep `flake.lock` in Git. For checks to use that devShell even when the runner
 is launched outside it, use manifest `"version": 3` and add
 `"environment": {"kind": "nix-devshell"}` at the top level.
@@ -40,9 +42,9 @@ is launched outside it, use manifest `"version": 3` and add
 ## Check lockfiles before installing
 
 A commit hook runs too late to protect an installation. Add
-`project-check.packages.${system}.check-lockfiles` to a trusted devShell
+`checkflow.packages.${system}.check-lockfiles` to a trusted devShell
 or run `nix run .#check-lockfiles -- --refresh /path/to/bun.lock` from a
-trusted project-check checkout. The command accepts multiple lockfiles.
+trusted Checkflow checkout. The command accepts multiple lockfiles.
 Use the command for your package manager with a reviewed lockfile.
 
 ```sh
@@ -70,13 +72,13 @@ some packages. Review them before allowing execution. Isolate untrusted
 builds from credentials, including [Cargo build scripts](https://doc.rust-lang.org/cargo/reference/build-scripts.html).
 Use `check-lockfiles [--refresh] --json LOCKFILE` for a single OSV report
 including all recognized packages. The helper is independent of
-`project-check fast`.
+`checkflow fast`.
 
 ### Automatic Bun checks
 
 The optional `bun-install-policy` package is a global Bun configuration file.
 For a user with no existing Bun configuration, run this from a trusted
-project-check checkout. The output link keeps the scanner and its pinned
+Checkflow checkout. The output link keeps the scanner and its pinned
 dependencies available across Nix garbage collection.
 
 ```sh
@@ -87,7 +89,7 @@ fi
 ```
 
 With Home Manager and XDG enabled, the equivalent declaration is
-`xdg.configFile.".bunfig.toml".source = project-check.packages.${system}.bun-install-policy;`.
+`xdg.configFile.".bunfig.toml".source = checkflow.packages.${system}.bun-install-policy;`.
 Use one method. Merge any existing settings before switching. Update the
 output link by rebuilding it from a reviewed revision. To disable the standalone
 policy, unlink only the configuration link you created.
@@ -200,8 +202,8 @@ execute a `shellHook`. Keep options that affect analysis under `build` in
 
 ## Use the runner from a coding agent
 
-Use `project-check fast --plan --changed --json` to check prerequisites and
-see which checks match the edited paths. Then use `project-check fast --summary`
+Use `checkflow fast --plan --changed --json` to check prerequisites and
+see which checks match the edited paths. Then use `checkflow fast --summary`
 for a verdict. The summary runs the whole profile and omits successful logs.
 Read the top-level `status` first. A blocked manifest can leave `checks` empty.
 

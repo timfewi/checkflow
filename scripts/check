@@ -18,7 +18,7 @@ query_paths() {
   query_paths --others --exclude-standard -- \
     src tests .semgrep/portable 'packages/*.nix' \
     Cargo.toml Cargo.lock flake.nix flake.lock devenv.nix devenv.yaml devenv.lock \
-    .project-checks.json justfile pyproject.toml scripts/check scripts/check-semgrep-tests.py \
+    .checkflow/config.json justfile pyproject.toml scripts/check scripts/check-semgrep-tests.py \
     BUILD.bazel MODULE.bazel MODULE.bazel.lock Cargo.Bazel.lock .bazelrc .bazelversion build scripts/runner > "$paths"
   if [[ -s "$paths" ]]; then
     echo "Untracked inputs would be missing from the Git-backed Nix source." >&2

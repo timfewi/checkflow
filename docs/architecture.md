@@ -1,14 +1,14 @@
 # Architecture
 
 This repo ships two Rust command-line tools for `x86_64-linux` and
-`aarch64-linux`: `project-check` runs checks, and `project-docs` keeps Markdown
+`aarch64-linux`: `checkflow` runs checks, and `project-docs` keeps Markdown
 in sync with dependency versions. The Nix package for the runner includes both
 binaries and pins Semgrep, its rules, and the CA bundle.
 
 ## How a run works
 
 1. [`cli.rs`](../src/cli.rs) and [`manifest.rs`](../src/manifest.rs) use the current
-   directory as the project root and validate `.project-checks.json` when the
+   directory as the project root and validate `.checkflow/config.json` when the
    selected command needs it. The runner does not search for a project or
    invent checks for its toolchain.
 2. [`runner.rs`](../src/runner.rs) runs Semgrep against the packaged

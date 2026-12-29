@@ -1,6 +1,6 @@
 # Repository policy
 
-- This repository owns the portable `project-check` verification runner
+- This repository owns the portable `checkflow` verification runner
   and its immutable portable quality rules.
 - Keep code, comments, documentation, and user-facing text in English.
 - Do not add credentials, authentication stores, personal files, private keys,
@@ -11,7 +11,7 @@
 - Keep the portable quality rules minimal and language-portable. The
   `.semgrep/portable` rules ship unchanged into the immutable rules package; a
   changed ruleset is a changed store hash.
-- Run `project-check fast`, or its declared `bash scripts/check fast` entrypoint
+- Run `checkflow fast`, or its declared `bash scripts/check fast` entrypoint
   when the runner is unavailable. That gate runs the Nix formatter,
   all-system no-build flake evaluation, justfile formatting, Ruff for the
   rule-replay helper and, through Bazel, rustfmt, Clippy with denied warnings

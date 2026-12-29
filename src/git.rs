@@ -1,4 +1,4 @@
-use crate::manifest::{Check, MANIFEST};
+use crate::manifest::{Check, MANIFESTS};
 use crate::process::{CaptureMode, Signals, capture};
 use crate::{Error, MAX_OUTPUT_BYTES, Result};
 use serde_json::{Value, json};
@@ -189,10 +189,9 @@ pub fn parse_status(prefix: &[u8], raw: &[u8]) -> Result<Vec<String>> {
 }
 
 pub fn relevance(check: &Check, paths: &[String]) -> Value {
-    if paths
-        .iter()
-        .any(|path| [MANIFEST, "flake.nix", "flake.lock"].contains(&path.as_str()))
-    {
+    if paths.iter().any(|path| {
+        MANIFESTS.contains(&path.as_str()) || matches!(path.as_str(), "flake.nix" | "flake.lock")
+    }) {
         return json!({"relevance":"affected","matched_total":0,"matched_examples":["check or toolchain declaration changed"]});
     }
     let Some(inputs) = &check.input_paths else {

@@ -2,18 +2,23 @@
 
 Run commands from the project root. See the [guide](guide.md) for examples.
 
+Checkflow reads the first available configuration from
+`.husky/checks/config.json`, `.checkflow/config.json` or `.project-checks.json`
+in that order. A malformed file blocks execution. Migration updates the selected
+file in place. Watch monitors all three paths even in ignored directories.
+
 | Command | What it does |
 | --- | --- |
-| `project-check baseline` | Run the portable Semgrep rules. No manifest needed. |
-| `project-check fast` / `full` | Run the baseline and checks tagged with that profile. `full` does not implicitly include `fast`. |
-| `project-check watch` | Run `fast` on startup and after batched edits. An invalid manifest blocks checks until repaired. |
-| `project-check migrate` | Preview a schema upgrade if needed; add `--write` to apply it. No checks run. |
+| `checkflow baseline` | Run the portable Semgrep rules. No manifest needed. |
+| `checkflow fast` / `full` | Run the baseline and checks tagged with that profile. `full` does not implicitly include `fast`. |
+| `checkflow watch` | Run `fast` on startup and after batched edits. An invalid manifest blocks checks until repaired. |
+| `checkflow migrate` | Preview a schema upgrade if needed; add `--write` to apply it. No checks run. |
 
 - `--plan` checks prerequisites, not results. It may evaluate the declared
   devShell, but runs no checks and does not render docs. `ready` is not `passed`.
 - `--plan --changed` adds Git relevance for tracked and untracked, non-ignored
   paths. A check without `input_paths` is `unknown`, including the automatic
-  documentation check. Changes to `.project-checks.json`, `flake.nix`, or
+  documentation check. Changes to a configuration path, `flake.nix`, or
   `flake.lock` mark all checks affected. The baseline is always required;
   relevance never skips checks.
 - `--json` emits a version 1 runner report (one JSON object per report in watch).
@@ -80,7 +85,7 @@ preserve the reported status if they encounter a new reason.
 | Policy or scanner | `warning_policy`, `baseline_findings`, `parser_errors`, `scanner_report` |
 | Limits | `timeout`, `output_limit`, `report_limit` |
 
-## `.project-checks.json`
+## `.checkflow/config.json`
 
 Use a supported `version` (1–3) and a nonempty `checks` array. The schema
 rejects unknown fields. Upgrade old runners before relying on newer fields.

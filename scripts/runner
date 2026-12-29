@@ -6,10 +6,10 @@ prefix="$PWD/target/runner"
 mkdir -p -- "$prefix/bin" "$prefix/share/project-check"
 nix build --out-link "$prefix/tooling" --no-write-lock-file .#runner-tooling &
 tooling=$!
-bazel build --noshow_progress --ui_event_filters=-info //:project-check //:project-docs
+bazel build --noshow_progress --ui_event_filters=-info //:checkflow //:project-docs
 binaries="$(bazel info bazel-bin)"
 wait "$tooling"
-install -m 755 -- "$binaries/project-check" "$binaries/project-docs" "$prefix/bin/"
+install -m 755 -- "$binaries/checkflow" "$binaries/project-docs" "$prefix/bin/"
 tools="$(<"$prefix/tooling")"
 printf '%s\n' "${tools//@docs@/$prefix/bin/project-docs}" > "$prefix/share/project-check/tools.json"
-exec "$prefix/bin/project-check" "$@"
+exec "$prefix/bin/checkflow" "$@"

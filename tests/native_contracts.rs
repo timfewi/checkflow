@@ -162,7 +162,7 @@ impl Package {
         fs::create_dir_all(prefix.join("share/project-check")).unwrap();
         let binary = prefix.join("bin").join("project-check");
         let docs = prefix.join("bin").join("project-docs");
-        binaries::install(env!("CARGO_BIN_EXE_project-check"), &binary);
+        binaries::install(env!("CARGO_BIN_EXE_checkflow"), &binary);
         binaries::install(env!("CARGO_BIN_EXE_project-docs"), &docs);
         let scanner = prefix.join("bin").join("scanner");
         binaries::install(HELPER, &scanner);

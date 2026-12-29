@@ -6,7 +6,7 @@ use crate::{Error, Result, watch};
 use serde_json::Value;
 use std::io::{self, Write};
 
-const HELP: &str = "Usage: project-check [--plan] [--changed] [--write] [--json] [--summary] {baseline,fast,full,watch,migrate}
+const HELP: &str = "Usage: checkflow [--plan] [--changed] [--write] [--json] [--summary] {baseline,fast,full,watch,migrate}
 
 Explicit, bounded, argv-only project checks; never invoked by discovery.
 
@@ -77,7 +77,7 @@ pub fn report_blocked(error: &Error, output: Output) {
         let report = report::blocked(error, output);
         println!("{report}");
     } else {
-        eprintln!("project-check: blocked: {error}");
+        eprintln!("checkflow: blocked: {error}");
     }
     let _ = io::stdout().flush();
 }
@@ -140,7 +140,7 @@ fn print_plan(report: &Value) {
         println!("{notice}");
     }
     println!(
-        "project-check plan {}: {}",
+        "checkflow plan {}: {}",
         report["profile"].as_str().unwrap_or(""),
         report["status"].as_str().unwrap_or("blocked")
     );
@@ -161,15 +161,15 @@ fn execute(arguments: &Arguments, signals: &Signals) -> Result<i32> {
             println!("{report}");
         } else if report["status"] == "outdated" {
             println!(
-                "{} version {} cannot express its content; `project-check migrate --write` upgrades it to {}.",
-                manifest::MANIFEST,
+                "{} version {} cannot express its content; `checkflow migrate --write` upgrades it to {}.",
+                manifest::manifest_name(&root)?,
                 report["from_version"],
                 report["to_version"]
             );
         } else {
             println!(
                 "{}: {} (version {})",
-                manifest::MANIFEST,
+                manifest::manifest_name(&root)?,
                 report["status"].as_str().unwrap_or("blocked"),
                 report["to_version"]
             );
@@ -219,7 +219,7 @@ pub fn main(args: impl Iterator<Item = String>) -> i32 {
             return 0;
         }
         Err(error) => {
-            eprintln!("{HELP}\nproject-check: error: {error}");
+            eprintln!("{HELP}\ncheckflow: error: {error}");
             return 2;
         }
     };

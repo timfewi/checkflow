@@ -12,10 +12,10 @@ if [[ -e "$output" || -L "$output" ]]; then
   echo "Package output already exists." >&2
   exit 1
 fi
-cargo build --release --locked --target "$target" --bin project-check --bin project-docs
+cargo build --release --locked --target "$target" --bin checkflow --bin project-docs
 build_directory="${CARGO_TARGET_DIR:-target}/$target/release"
 mkdir -p -- "$output/bin" "$output/share/project-check/rules"
-cp -- "$build_directory/project-check" "$build_directory/project-docs" "$output/bin/"
+cp -- "$build_directory/checkflow" "$build_directory/project-docs" "$output/bin/"
 cp -- .semgrep/portable/*.yml "$output/share/project-check/rules/"
 cp -- LICENSE README.md "$output/"
 cp -- packaging/install.sh packaging/semgrep-requirements.txt "$output/"

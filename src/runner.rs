@@ -18,7 +18,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-pub const TOOLCHAIN_HINT: &str = "Declare the tool in the project's flake devShells output and set `\"environment\": {\"kind\": \"nix-devshell\"}` in .project-checks.json so project-check runs every check inside it, independent of the caller's PATH. Without that declaration, enter the toolchain with `nix develop .` (or `devenv shell`) and retry. Also check the tool's executable permissions/interpreter.";
+pub const TOOLCHAIN_HINT: &str = "Declare the tool in the project's flake devShells output and set `\"environment\": {\"kind\": \"nix-devshell\"}` in the selected configuration so Checkflow runs every check inside it, independent of the caller's PATH. Without that declaration, enter the toolchain with `nix develop .` (or `devenv shell`) and retry. Also check the tool's executable permissions/interpreter.";
 pub const ENVIRONMENT_HINT: &str = "The declared project environment is active: add the tool to the project's flake devShell rather than installing it elsewhere.";
 
 fn toolchain_hint(environment: &Loaded) -> &'static str {
@@ -725,7 +725,7 @@ pub fn run(
             println!("{notice}");
         }
         println!(
-            "project-check {profile}: {}",
+            "checkflow {profile}: {}",
             report["status"].as_str().unwrap_or("failed")
         );
     }

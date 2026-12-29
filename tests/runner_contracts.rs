@@ -486,6 +486,7 @@ fn baseline_coverage_errors_and_malformed_reports_never_pass() {
 fn baseline_coverage_errors_and_malformed_reports_never_pass_in(native: bool) {
     let mut fixture = Fixture::new();
     fixture.tools.native_scan = native;
+    fs::create_dir(fixture.root.join(".checkflow")).unwrap();
     fs::write(
         fixture.root.join(manifest::MANIFEST),
         "invalid project manifest",
@@ -649,9 +650,10 @@ fn baseline_f3_overflow_is_not_downgraded_by_missing_or_malformed_coverage() {
 #[test]
 fn repository_full_plans_and_runs_the_same_gate_as_fast() {
     let fixture = Fixture::new();
+    fs::create_dir(fixture.root.join(".checkflow")).unwrap();
     fs::write(
         fixture.root.join(manifest::MANIFEST),
-        include_bytes!("../.project-checks.json"),
+        include_bytes!("../.checkflow/config.json"),
     )
     .unwrap();
     let manifest = manifest::load(&fixture.root).unwrap();
@@ -681,7 +683,7 @@ fn repository_full_plans_and_runs_the_same_gate_as_fast() {
         )
         .unwrap();
         assert_eq!(plan["status"], "ready", "{plan}");
-        assert_eq!(plan["checks"][1]["name"], "project-check-fast");
+        assert_eq!(plan["checks"][1]["name"], "checkflow-fast");
         assert!(plan.get("selection_notice").is_none());
         let run = runner::run(
             &fixture.root,
@@ -694,7 +696,7 @@ fn repository_full_plans_and_runs_the_same_gate_as_fast() {
         )
         .unwrap();
         assert_eq!(run["checks"][0]["status"], "passed");
-        assert_eq!(run["checks"][1]["name"], "project-check-fast");
+        assert_eq!(run["checks"][1]["name"], "checkflow-fast");
         assert_eq!(run["checks"][1]["status"], "failed");
         assert_eq!(run["checks"][1]["returncode"], 23);
         assert_eq!(run["status"], "failed");
@@ -901,7 +903,7 @@ fn run_output_modes_render_expected_warnings_and_complete_json_reports() {
             "{stdout}"
         );
         if mode == "text" {
-            assert!(stdout.contains("project-check fast: passed"), "{stdout}");
+            assert!(stdout.contains("checkflow fast: passed"), "{stdout}");
             assert!(
                 stdout.contains("Expected diagnostic (1/1 occurrences)"),
                 "{stdout}"
@@ -928,6 +930,7 @@ fn run_output_modes_render_expected_warnings_and_complete_json_reports() {
 fn plan_cli_renders_expected_warnings_without_executing_or_leaking_argv() {
     let fixture = Fixture::new();
     let check = fixture.check("transport", "printf executed > should-not-exist");
+    fs::create_dir(fixture.root.join(".checkflow")).unwrap();
     fs::write(
         fixture.root.join(manifest::MANIFEST),
         serde_json::to_vec(&json!({
@@ -943,7 +946,7 @@ fn plan_cli_renders_expected_warnings_without_executing_or_leaking_argv() {
     .unwrap();
     for json_output in [false, true] {
         let mut command =
-            std::process::Command::new(binaries::resolve(env!("CARGO_BIN_EXE_project-check")));
+            std::process::Command::new(binaries::resolve(env!("CARGO_BIN_EXE_checkflow")));
         command.current_dir(&fixture.root).args(["fast", "--plan"]);
         if json_output {
             command.arg("--json");

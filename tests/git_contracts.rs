@@ -97,6 +97,7 @@ impl Fixture {
             .unwrap();
         let root = temporary.path().join("project");
         init(&root);
+        fs::create_dir(root.join(".checkflow")).unwrap();
         fs::write(root.join("tracked.py"), "before\n").unwrap();
         git(&root, &["add", "."]);
         commit(&root, "fixture");
@@ -237,8 +238,7 @@ fn inherited_repository_and_config_overrides_do_not_redirect_cli_change_scope() 
     git(&fixture.root, &["add", manifest::MANIFEST]);
     commit(&fixture.root, "manifest fixture");
     let output = isolated(
-        Command::new(binaries::resolve(env!("CARGO_BIN_EXE_project-check")))
-            .current_dir(&fixture.root),
+        Command::new(binaries::resolve(env!("CARGO_BIN_EXE_checkflow"))).current_dir(&fixture.root),
     )
     .args(["fast", "--plan", "--changed", "--json"])
     .env("GIT_DIR", foreign.join(".git"))

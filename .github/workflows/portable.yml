@@ -57,10 +57,10 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          bundle="$RUNNER_TEMP/project-check-bundle"
+          bundle="$RUNNER_TEMP/checkflow-bundle"
           bash scripts/package "$TARGET" "$bundle"
       - name: Install into a prefix containing spaces
-        run: bash "$RUNNER_TEMP/project-check-bundle/install.sh" --prefix "$RUNNER_TEMP/project check installed" --python python
+        run: bash "$RUNNER_TEMP/checkflow-bundle/install.sh" --prefix "$RUNNER_TEMP/project check installed" --python python
       - name: Exercise the installed package and real scanner
         run: |
           installed_bin="$RUNNER_TEMP/project check installed/bin"
@@ -76,25 +76,27 @@ jobs:
           python scripts/check-semgrep-tests.py "$RUNNER_TEMP/scanner-report.json" .semgrep/portable "$RUNNER_TEMP/foreign/project/lib"
           mkdir -p "$RUNNER_TEMP/clean project"
           cd "$RUNNER_TEMP/clean project"
+          mkdir .checkflow
           printf 'value = 1\n' > clean.py
-          printf '{"version":2,"checks":[{"name":"native","argv":["project-docs","--help"],"requires":["project-docs"],"timeout_seconds":30,"profiles":["fast"]}]}\n' > .project-checks.json
-          project-check fast --plan --json
-          project-check fast --json
+          printf '{"version":2,"checks":[{"name":"native","argv":["project-docs","--help"],"requires":["project-docs"],"timeout_seconds":30,"profiles":["fast"]}]}\n' > .checkflow/config.json
+          checkflow fast --plan --json
+          project-check fast --plan
+          checkflow fast --json
           project-docs --help
       - name: Archive native binaries, assets and installers
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          cd "$RUNNER_TEMP/project-check-bundle"
-          tar -czf "$RUNNER_TEMP/project-check-$TARGET.tar.gz" .
+          cd "$RUNNER_TEMP/checkflow-bundle"
+          tar -czf "$RUNNER_TEMP/checkflow-$TARGET.tar.gz" .
           cd "$RUNNER_TEMP"
-          sha256sum "project-check-$TARGET.tar.gz" > "project-check-$TARGET.tar.gz.sha256"
+          sha256sum "checkflow-$TARGET.tar.gz" > "checkflow-$TARGET.tar.gz.sha256"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: project-check-${{ matrix.target }}
+          name: checkflow-${{ matrix.target }}
           path: |
-            ${{ runner.temp }}/project-check-${{ matrix.target }}.tar.gz
-            ${{ runner.temp }}/project-check-${{ matrix.target }}.tar.gz.sha256
+            ${{ runner.temp }}/checkflow-${{ matrix.target }}.tar.gz
+            ${{ runner.temp }}/checkflow-${{ matrix.target }}.tar.gz.sha256
           if-no-files-found: error
 
   nix:
@@ -110,4 +112,4 @@ jobs:
         shell: bash
         run: |
           system="$(nix eval --impure --raw --expr builtins.currentSystem)"
-          nix build --no-link --no-write-lock-file .#project-check ".#checks.$system.quality-rules"
+          nix build --no-link --no-write-lock-file .#checkflow ".#checks.$system.quality-rules"
