@@ -486,9 +486,9 @@ fn baseline_coverage_errors_and_malformed_reports_never_pass() {
 fn baseline_coverage_errors_and_malformed_reports_never_pass_in(native: bool) {
     let mut fixture = Fixture::new();
     fixture.tools.native_scan = native;
-    fs::create_dir(fixture.root.join(".checkflow")).unwrap();
+    fs::create_dir_all(fixture.root.join(".githooks/checks")).unwrap();
     fs::write(
-        fixture.root.join(manifest::MANIFEST),
+        fixture.root.join(manifest::GITHOOKS_MANIFEST),
         "invalid project manifest",
     )
     .unwrap();
@@ -650,10 +650,10 @@ fn baseline_f3_overflow_is_not_downgraded_by_missing_or_malformed_coverage() {
 #[test]
 fn repository_full_plans_and_runs_the_same_gate_as_fast() {
     let fixture = Fixture::new();
-    fs::create_dir(fixture.root.join(".checkflow")).unwrap();
+    fs::create_dir_all(fixture.root.join(".githooks/checks")).unwrap();
     fs::write(
-        fixture.root.join(manifest::MANIFEST),
-        include_bytes!("../.checkflow/config.json"),
+        fixture.root.join(manifest::GITHOOKS_MANIFEST),
+        include_bytes!("../.githooks/checks/config.json"),
     )
     .unwrap();
     let manifest = manifest::load(&fixture.root).unwrap();
@@ -930,9 +930,9 @@ fn run_output_modes_render_expected_warnings_and_complete_json_reports() {
 fn plan_cli_renders_expected_warnings_without_executing_or_leaking_argv() {
     let fixture = Fixture::new();
     let check = fixture.check("transport", "printf executed > should-not-exist");
-    fs::create_dir(fixture.root.join(".checkflow")).unwrap();
+    fs::create_dir_all(fixture.root.join(".githooks/checks")).unwrap();
     fs::write(
-        fixture.root.join(manifest::MANIFEST),
+        fixture.root.join(manifest::GITHOOKS_MANIFEST),
         serde_json::to_vec(&json!({
             "version":2,"checks":[{
                 "name":"transport","argv":[check.argv[0],"synthetic-private-argument"],

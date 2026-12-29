@@ -4,10 +4,11 @@
 commands in `.checkflow/config.json`. Run them the same way locally and in CI.
 
 Existing projects can keep using `project-check` and `.project-checks.json`.
-Checkflow looks for `.husky/checks/config.json`, then `.checkflow/config.json`,
+Checkflow looks first for `.githooks/checks/config.json`, then
+`.husky/checks/config.json`, then `.checkflow/config.json`,
 then the legacy file. Keep one configuration per project. An invalid file
 blocks the run. All paths and commands remain relative to the project root.
-Husky is optional.
+To enable this repository’s native pre-commit hook, run `git config core.hooksPath .githooks`.
 
 ## Quick start
 

@@ -4,7 +4,7 @@
 
 Get `checkflow` on your `PATH`, or pass the same arguments through
 `nix run github:timfewi/checkflow --`. From your project root, create
-`.husky/checks/config.json` if you keep checks with Git hooks, or
+`.githooks/checks/config.json` if you keep checks with Git hooks, or
 `.checkflow/config.json` for a standalone setup. Both layouts work without
 installing or activating hooks. For example, in a Python project with `unittest` tests
 in `tests/`:

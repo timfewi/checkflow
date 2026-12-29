@@ -14,7 +14,8 @@ pub const MANIFEST: &str = ".checkflow/config.json";
 pub const LEGACY_MANIFEST: &str = ".project-checks.json";
 
 pub const HUSKY_MANIFEST: &str = ".husky/checks/config.json";
-pub const MANIFESTS: [&str; 3] = [HUSKY_MANIFEST, MANIFEST, LEGACY_MANIFEST];
+pub const GITHOOKS_MANIFEST: &str = ".githooks/checks/config.json";
+pub const MANIFESTS: [&str; 4] = [GITHOOKS_MANIFEST, HUSKY_MANIFEST, MANIFEST, LEGACY_MANIFEST];
 
 pub fn manifest_name(root: &Path) -> Result<&'static str> {
     for name in MANIFESTS {
@@ -650,6 +651,18 @@ mod tests {
         assert!(load(root.path()).is_err());
     }
 
+    #[test]
+    fn native_hooks_take_priority_and_fail_closed() {
+        let root = TempDir::new().unwrap();
+        for (name, version) in [(HUSKY_MANIFEST, 1), (GITHOOKS_MANIFEST, 2)] {
+            let path = root.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, document(version).to_string()).unwrap();
+            assert_eq!(load(root.path()).unwrap().version, version);
+        }
+        fs::write(root.path().join(GITHOOKS_MANIFEST), "invalid").unwrap();
+        assert!(load(root.path()).is_err());
+    }
     #[test]
     fn husky_config_wins_and_migrates_in_place_without_following_symlinks() {
         let root = TempDir::new().unwrap();

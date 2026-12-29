@@ -8,7 +8,7 @@ binaries and pins Semgrep, its rules, and the CA bundle.
 ## How a run works
 
 1. [`cli.rs`](../src/cli.rs) and [`manifest.rs`](../src/manifest.rs) use the current
-   directory as the project root and validate `.checkflow/config.json` when the
+   directory as the project root and validate the first configuration in discovery order when the
    selected command needs it. The runner does not search for a project or
    invent checks for its toolchain.
 2. [`runner.rs`](../src/runner.rs) runs Semgrep against the packaged

@@ -3,9 +3,9 @@
 Run commands from the project root. See the [guide](guide.md) for examples.
 
 Checkflow reads the first available configuration from
-`.husky/checks/config.json`, `.checkflow/config.json` or `.project-checks.json`
+`.githooks/checks/config.json`, `.husky/checks/config.json`, `.checkflow/config.json` or `.project-checks.json`
 in that order. A malformed file blocks execution. Migration updates the selected
-file in place. Watch monitors all three paths even in ignored directories.
+file in place. Watch monitors all four paths even in ignored directories.
 
 | Command | What it does |
 | --- | --- |

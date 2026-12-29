@@ -15,7 +15,7 @@ CONTRACT_INPUTS = {
     "git_contracts": ["scripts/check"],
     "native_contracts": [],
     "process_cli_contracts": [],
-    "runner_contracts": [".checkflow/config.json"],
+    "runner_contracts": [".githooks/checks/config.json"],
 }
 
 rust_library(

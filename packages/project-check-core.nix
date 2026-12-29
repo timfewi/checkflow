@@ -10,7 +10,7 @@ pkgs.rustPlatform.buildRustPackage {
       ../Cargo.lock
       ../src
       ../tests
-      ../.checkflow/config.json
+      ../.githooks/checks/config.json
       ../scripts/check
       ../scripts/check-semgrep-tests.py
       ../.semgrep/portable
