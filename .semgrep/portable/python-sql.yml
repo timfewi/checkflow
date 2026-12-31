@@ -3,10 +3,18 @@ rules:
     languages: [python]
     severity: WARNING
     message: Review interpolated SQL; bind values and independently allowlist any dynamic identifiers.
-    pattern-either:
-      - pattern: $DB.execute(f"...", ...)
-      - pattern: $DB.executemany(f"...", ...)
-      - pattern: $DB.executescript(f"...", ...)
-      - pattern: $DB.execute($FORMAT.format(...), ...)
-      - pattern: $DB.executemany($FORMAT.format(...), ...)
-      - pattern: $DB.execute($FORMAT % $VALUES, ...)
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute(f"...", ...)
+          - pattern: $DB.executemany(f"...", ...)
+          - pattern: $DB.executescript(f"...", ...)
+          - pattern: $DB.execute($FORMAT.format(...), ...)
+          - pattern: $DB.executemany($FORMAT.format(...), ...)
+          - pattern: $DB.execute($FORMAT % $VALUES, ...)
+      # VM drivers also use execute(). Check the statement, independent of the receiver.
+      - pattern: $DB.$METHOD($QUERY, ...)
+      - metavariable-regex:
+          metavariable: $QUERY
+          regex: >-
+            (?isx)^[ruf]*["']{1,3}(?:\s|--[^\n]*\n|/\*.*?\*/)*
+            (?:select|insert|update|delete|replace|merge|with|create|alter|drop|truncate|grant|revoke|call|exec(?:ute)?|explain|pragma|attach|detach|begin|set|show|copy|values)\b

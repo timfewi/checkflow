@@ -42,6 +42,11 @@ Watch monitors this path even in ignored directories.
 TypeScript declaration files (`.d.ts`) contain no executable code. The Nix
 package skips them, the portable archive scans them.
 
+The Python SQL rule checks formatted arguments to `execute`, `executemany`
+and `executescript` for a leading SQL keyword after whitespace or SQL comments.
+This avoids flagging ordinary VM commands passed to `execute`. Queries with
+a dynamic statement prefix or an unrecognized keyword can be missed.
+
 Only a `WARNING` from `python-review-formatted-sql` is advisory. All other
 findings and parser errors fail the scan. The JSON field `language_coverage`
 lists the supported languages. The `json` entry covers only scripts in
